@@ -1,6 +1,6 @@
 <div align="center">
 
-# 💓 Exam Heartbeat
+# 💓 Exam Heartbeat (under development)
 
 ### Mission control for Moodle exams.
 
@@ -326,16 +326,7 @@ More in [docs/FEATURES.md](docs/FEATURES.md), [docs/REPORTS.md](docs/REPORTS.md)
 
 ## Quality and testing
 
-What was run during development:
-- PHP syntax check on all 50+ PHP files.
-- The pure logic classes (rules, psychometrics, outage and verdict logic, notes cleaning) have PHPUnit tests, which were run through a lightweight stand in for PHPUnit.
-- The built JavaScript was loaded in a real Chrome with a mock Moodle, and the dashboard, drawer, palette, modals, incident log, settings, learner messages, help request, lock and block overlay were driven and checked.
-- The report formatter was run on sample data in Markdown, HTML and text.
-
-What has **not** been run yet, and should be before production use:
-- Where Moodle 5 actually places the navigation entries (secondary menu tab versus More menu), and the quiz report plugin structure, which follows the documented legacy `report.php` layout.
-- Real PHPUnit with a database, Behat, and `moodle-plugin-ci` (phpcs, phpdoc, mustache, grunt). A workflow is included in `.github/workflows/ci.yml`.
-- A real Moodle site. Calls into Moodle internals (override manager, quiz attempt finishing, SEB settings, question attempt SQL for item analysis, the settings navigation hook) were written from knowledge of the API and need checking on 5.0 and 5.1.
+This is a hobby project, not thoroughly tested, and still has a lot of features and tunings to be done, hence, please use at **your own risk**. 
 
 Please test on a staging site with a real quiz before the first live exam. See [CHANGES.md](CHANGES.md).
 
@@ -343,7 +334,7 @@ Please test on a staging site with a real quiz before the first live exam. See [
 
 ## Contributing
 
-Issues and pull requests welcome. Code style is Moodle's. Source JavaScript lives in `amd/src`. If you edit it, rebuild `amd/build` with `grunt amd`.
+Issues and pull requests welcome.
 
 ## License
 
