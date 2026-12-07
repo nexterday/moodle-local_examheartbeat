@@ -1,6 +1,6 @@
 # Changes
 
-## 1.4.0 (2026121016)
+## 1.4.0
 
 - **Sharing survives page changes.** A browser ends screen sharing whenever a page closes, and Moodle loads a new page for every quiz page, so learners were asked again on every page. Sharing now runs in a small separate window (`capture.php`) for the whole attempt; quiz pages hear from it (BroadcastChannel) and do not ask again. It takes the screenshots, serves the live view and video, reports through the new service `screen_beat`, and closes when the attempt ends. Its timers run in a worker and frames are grabbed with ImageCapture where available, so it keeps its pace behind the exam window. When pop-ups are blocked, sharing falls back to the quiz page as before.
 - **Stop sharing**: the learner's badge shows "Screen shared" and **Stop sharing** while sharing; the window has the same button.
@@ -10,7 +10,7 @@
 - The lock screen's buttons work (they sit outside the learner layer and were not listened to).
 - The links in the drawer's Controls tab have their own heading, and the custom time extension stays on one line.
 
-## 1.3.0 (2026121015)
+## 1.3.0
 
 - **Live screen sharing as video**, like a screen share in a video call. **Watch live** in the learner drawer connects the learner's browser straight to the proctor's (WebRTC, about 10 frames a second, at most 0.9 Mbit/s). Moodle only passes the connection details through the new table `local_examheartbeat_rtc` and the services `rtc_learner` and `rtc_viewer`. Until the video runs, or when a network blocks it, the drawer shows a picture every two seconds as before. New site setting *Live video connection servers* (STUN and TURN).
 - **Three separate settings**: *Ask learners to share their screen* (off, optional, required, enforced), *Screenshots (screen capture)* (on or off, new) and *Live screen sharing (video)* (on or off).
@@ -22,12 +22,12 @@
 - Screen sharing states read the same everywhere: not sharing, declined, sharing, stopped, sharing part of the screen.
 - Privacy: the video connection table is declared and erased with the learner's data.
 
-## 1.2.3 (2026121013)
+## 1.2.3
 
 - One tile per learner. A learner with more than one attempt (for example a second attempt after finishing the first) had a monitored session for each, and the wall drew a tile for each of them; every refresh then added another copy, because tiles were matched by learner. The dashboard now shows the learner's newest attempt, counts their earlier attempts, and adds up the alerts of all their attempts. Tiles that were drawn twice are cleaned up on the next refresh.
 - The learner drawer lists every open alert of the learner, from any attempt, so it matches the tile.
 
-## 1.2.2 (2026121012)
+## 1.2.2
 
 - Messages to learners, the lock and block screens, the screen sharing request and the help form use the light Day colours. Each message has a thick band and a tinted header in its level colour (blue information, amber warning, red critical), a large icon, a button in the same colour and a short glow when it appears. Short notes appear top centre and move aside when a side message is open. The "Exam monitoring is on" badge with "Need help?" stays dark so it is always easy to find.
 - Code style for the Moodle plugin directory: lines of PHP and JavaScript are at most 132 characters, multi-line arrays end with a comma, new functions are documented, and an unused parameter is gone.
@@ -36,12 +36,12 @@
 - Privacy: erasing a learner's data also deletes any live view frame left behind.
 - README mockups remade, with a picture of information and critical messages.
 
-## 1.2.1 (2026121011)
+## 1.2.1
 
 - The learner drawer is sized to the window, not to the page element around it, which could squeeze it to about 258px inside Moodle. It is now fixed to the right edge: 500px on a 13 to 14 inch laptop, about a third of the window on bigger screens (690px at 1920px wide), at most 960px, and the full width on phones.
 - Alert buttons in the drawer no longer break across lines.
 
-## 1.2.0 (2026121010)
+## 1.2.0
 
 - **Live view.** In the learner drawer, Screens tab, **Watch live** shows a shared screen refreshed every two seconds. While someone watches, the learner's browser replaces one small picture (at most 960px wide); nothing is recorded, the picture is deleted when nobody watches, and the learner sees "A proctor is viewing your screen live". New quiz setting **Live view** (on by default when screen sharing is on), new field `livewatch` on the session table, new web services `upload_live_frame` and `get_live_frame`, and a "Live view started" entry in the learner's timeline.
 - Learners are told about live view on the quiz start page and in the screen sharing request.
@@ -49,7 +49,7 @@
 - README mockups remade in the Day theme, with new pictures of live view, the start page notice, the learner list, the screenshot gallery and the learner report. The pictures are made by `dev/screenshots/` from the plugin's real template, CSS and JavaScript with invented data.
 - AMD modules are built with `node dev/build_amd.js` (esbuild plus the named AMD wrapper), which replaces the earlier generator.
 
-## 1.1.2 (2026121009)
+## 1.1.2
 
 - Screen sharing works in Safari: the whole-screen hint is only sent to browsers that support it, since Safari refuses constraints it does not know.
 - When sharing fails, the learner is told why: blocked by the browser or by macOS (with the System Settings path), or failed for another reason. Phones, tablets and browsers without screen sharing now show a clear message instead of nothing, and proctors see "Declined screen sharing" with the detail `unsupported`.
@@ -58,11 +58,11 @@
 - The learner drawer is half the page wide (at least 780px, at most 1560px).
 - `beacon.min.js` was rebuilt with `dev/build_amd_tsc.js` (TypeScript transpile plus the same named AMD wrapper), because the esbuild generator was not at hand. It is not minified.
 
-## 1.1.1 (2026121008)
+## 1.1.1
 
 - Site settings and the operations center are added to the admin tree only once. Moodle warned "Navigation node intersect: Adding a node that already exists local_examheartbeat" when the settings file was read twice, for example while drawing an error page.
 
-## 1.1.0 (2026121007)
+## 1.1.0
 
 - **Notice before the attempt.** Learners see on the quiz start page, above the start button, what is monitored: screen sharing mode, the real screenshot interval, who can see screenshots, how long they are kept, and the camera check. The consent card on the attempt page now states the interval and retention too.
 - **Learners and screenshots page** (`learners.php?cmid=`): every monitored attempt of a quiz, finished ones included, at any time after the exam. Status, time used, grade, risk, alerts, incidents, screenshot count and device, with a search box. Linked from the dashboard toolbar and the staff pill on the quiz page.
