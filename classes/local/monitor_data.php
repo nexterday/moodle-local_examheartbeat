@@ -56,6 +56,17 @@ class monitor_data {
             0,
             self::MAXSESSIONS
         );
+        // One tile per learner: the newest attempt stands for the learner, earlier attempts are counted.
+        $attempts = [];
+        $latest = [];
+        foreach ($rows as $row) {
+            $uid = (int) $row->userid;
+            $attempts[$uid] = ($attempts[$uid] ?? 0) + 1;
+            if (!isset($latest[$uid])) {
+                $latest[$uid] = $row;
+            }
+        }
+        $rows = $latest;
         $overrides = [];
         foreach ($DB->get_records('quiz_overrides', ['quiz' => $quizid]) as $o) {
             if ($o->userid) {
@@ -64,9 +75,10 @@ class monitor_data {
         }
         $names = access::names(array_column($rows, 'userid'));
         $alertrows = self::alert_rows($quizid, $allowed);
-        $bysession = [];
+        // Alerts count for the learner, whichever of their attempts raised them.
+        $byuser = [];
         foreach ($alertrows as $alert) {
-            $bysession[(int) $alert['session']][] = $alert;
+            $byuser[(int) $alert['userid']][] = $alert;
         }
         $locks = commands::lock_states($quizid, array_map('intval', array_column($rows, 'userid')));
         $sessions = [];
@@ -84,7 +96,7 @@ class monitor_data {
                 $limit,
                 $close
             );
-            $mine = $bysession[(int) $row->id] ?? [];
+            $mine = $byuser[(int) $row->userid] ?? [];
             $maxsev = $mine ? max(array_column($mine, 'severity')) : 0;
             $kpi['total']++;
             $kpi[$row->status] = ($kpi[$row->status] ?? 0) + 1;
@@ -100,6 +112,7 @@ class monitor_data {
                 'initials' => logic::initials(...array_pad(explode(' ', $names[(int) $row->userid] ?? '?', 2), 2, '')),
                 'attemptid' => (int) $row->attemptid,
                 'attemptno' => (int) $row->attemptno,
+                'attempts' => $attempts[(int) $row->userid],
                 'status' => $row->status,
                 'lastbeat' => (int) $row->lastbeat,
                 'started' => (int) $row->timestart,
@@ -234,7 +247,10 @@ class monitor_data {
             0,
             $since ? 150 : 80
         );
-        $missing = array_diff(array_unique(array_merge(array_column($rows, 'userid'), array_column($rows, 'actorid'))), array_keys($names));
+        $missing = array_diff(
+            array_unique(array_merge(array_column($rows, 'userid'), array_column($rows, 'actorid'))),
+            array_keys($names)
+        );
         $names = $names + access::names($missing);
         $out = [];
         foreach (array_reverse($rows, true) as $row) {
@@ -289,10 +305,8 @@ class monitor_data {
         foreach (array_reverse($rows, true) as $row) {
             $events[] = self::event_row($row, $names);
         }
-        $alertlist = array_values(array_filter(
-            self::alert_rows($quizid, [(int) $session->userid]),
-            static fn($a) => $a['session'] === (int) $session->id
-        ));
+        // Every open alert of the learner, from this attempt or an earlier one, as on the tile.
+        $alertlist = self::alert_rows($quizid, [(int) $session->userid]);
         $canscreens = has_capability('local/examheartbeat:viewscreens', $context);
         $roles = [];
         foreach (overrides::grantable_roles($context) as $id => $name) {
@@ -309,7 +323,8 @@ class monitor_data {
             'session' => (int) $session->id,
             'events' => $events,
             'alerts' => $alertlist,
-            'screens' => $canscreens ? screenshots::recent($quizid, (int) $session->userid) : [],
+            // Every screenshot of the attempt, oldest first, for the timeline (the newest 1500 at most).
+            'screens' => $canscreens ? array_slice(screenshots::for_session($session), -1500) : [],
             'canscreens' => $canscreens,
             'override' => overrides::current($quizid, (int) $session->userid),
             'roles' => $roles,

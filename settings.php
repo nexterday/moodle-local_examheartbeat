@@ -25,14 +25,18 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-if ($hassiteconfig) {
+// Moodle can read this file a second time into the same tree, for example when an error page is drawn after
+// the tree was half built. Adding the same page twice makes the navigation warn, so add each page only once.
+if ($hassiteconfig && !$ADMIN->locate('local_examheartbeat')) {
     $settings = new admin_settingpage('local_examheartbeat', get_string('pluginname', 'local_examheartbeat'));
     $ADMIN->add('localplugins', $settings);
-    $ADMIN->add('localplugins', new admin_externalpage(
-        'local_examheartbeat_ops',
-        get_string('opscenter', 'local_examheartbeat'),
-        new moodle_url('/local/examheartbeat/index.php')
-    ));
+    if (!$ADMIN->locate('local_examheartbeat_ops')) {
+        $ADMIN->add('localplugins', new admin_externalpage(
+            'local_examheartbeat_ops',
+            get_string('opscenter', 'local_examheartbeat'),
+            new moodle_url('/local/examheartbeat/index.php')
+        ));
+    }
 
     if ($ADMIN->fulltree) {
         $settings->add(new admin_setting_heading(
@@ -51,7 +55,7 @@ if ($hassiteconfig) {
             'local_examheartbeat/shotretention',
             get_string('set_shotretention', 'local_examheartbeat'),
             get_string('set_shotretention_desc', 'local_examheartbeat'),
-            7,
+            90,
             PARAM_INT
         ));
         $settings->add(new admin_setting_configtext(
@@ -60,6 +64,13 @@ if ($hassiteconfig) {
             get_string('set_dataretention_desc', 'local_examheartbeat'),
             365,
             PARAM_INT
+        ));
+        $settings->add(new admin_setting_configtextarea(
+            'local_examheartbeat/iceservers',
+            get_string('set_iceservers', 'local_examheartbeat'),
+            get_string('set_iceservers_desc', 'local_examheartbeat'),
+            'stun:stun.l.google.com:19302',
+            PARAM_RAW
         ));
         $settings->add(new admin_setting_pickroles(
             'local_examheartbeat/overrideroles',
@@ -77,6 +88,8 @@ if ($hassiteconfig) {
             'ipmode' => [0 => 'off', 1 => 'anychange', 2 => 'subnetchange'],
             'screenmode' => [0 => 'off', 1 => 'optional', 2 => 'required', 3 => 'enforced'],
             'cameramode' => [0 => 'off', 1 => 'optional', 2 => 'required'],
+            'liveview' => [0 => 'off', 1 => 'on'],
+            'screenshots' => [0 => 'off', 1 => 'on'],
             'enabled' => [0 => 'off', 1 => 'on'],
             'notifyteachers' => [0 => 'off', 1 => 'on'],
             'sebcheck' => [0 => 'off', 1 => 'on'],

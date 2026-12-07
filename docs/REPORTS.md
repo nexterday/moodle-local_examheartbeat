@@ -51,3 +51,11 @@ The reasons are listed under the verdict so nobody has to guess.
 - **Email**: up to 10 recipients, with an optional personal note. The report is in the body.
 - **Link**: a 48 character random token, a public read only page, optional expiry, view counter, switch off at any time, and learner names replaced by pseudonyms by default. Pseudonyms are stable for a learner within the site but cannot be reversed without the site salt.
 - Everything shared is logged as an event.
+
+## Learner report and screenshots (1.1.0)
+
+The exam report covers the whole quiz. For one learner, open **Learners and screenshots** from the dashboard toolbar or the staff link on the quiz page (`/local/examheartbeat/learners.php?cmid=<id>`). It lists every monitored attempt, finished ones included, for as long as the data is kept.
+
+- **Learner report** (needs `local/examheartbeat:report`): attempt, time used, grade, questions answered, integrity counters, device, Safe Exam Browser and network, every alert with its resolution, incidents, proctor actions, screenshots and the full timeline. Download it as a single HTML file, with the screenshots embedded (up to 400) or without.
+- **Screenshots** (needs `local/examheartbeat:viewscreens`): all screenshots of one attempt, oldest first, 48 per page. Download them as a ZIP for one learner or for the whole quiz. Each learner and attempt gets a folder, and `index.csv` lists time, reason and size. Every download is written to the learner's timeline.
+- Screenshots are deleted after the number of days in *Keep screenshots for* (default 90, 0 keeps them). The pages show the date the oldest screenshots will go.

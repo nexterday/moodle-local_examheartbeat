@@ -73,7 +73,8 @@ class logic {
         'offline' => 2, 'ipchanged' => 3, 'uachanged' => 2, 'concurrent' => 3, 'lost' => 3, 'idle' => 2,
         'stuck' => 2, 'screenshare_stopped' => 3, 'screenshare_declined' => 2, 'screenshare_partial' => 2,
         'helprequest' => 3, 'forcesubmit' => 2, 'locked' => 2, 'timer_extended' => 2, 'override_changed' => 2,
-        'blocked' => 3, 'unblocked' => 2, 'camera_lost' => 2, 'camera_denied' => 2, 'clientrestart' => 3, 'sebmissing' => 3, 'batterylow' => 2,
+        'blocked' => 3, 'unblocked' => 2, 'camera_lost' => 2, 'camera_denied' => 2, 'clientrestart' => 3, 'sebmissing' => 3,
+        'batterylow' => 2,
         'slownet' => 2, 'stalled' => 2,
     ];
 
@@ -231,7 +232,13 @@ class logic {
             return '';
         }
         $browser = 'Browser';
-        foreach (['Edg' => 'Edge', 'OPR' => 'Opera', 'Firefox' => 'Firefox', 'Chrome' => 'Chrome', 'Safari' => 'Safari'] as $needle => $name) {
+        foreach ([
+            'Edg' => 'Edge',
+            'OPR' => 'Opera',
+            'Firefox' => 'Firefox',
+            'Chrome' => 'Chrome',
+            'Safari' => 'Safari',
+        ] as $needle => $name) {
             if (stripos($ua, $needle) !== false) {
                 $browser = $name;
                 break;

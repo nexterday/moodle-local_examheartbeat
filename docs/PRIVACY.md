@@ -36,3 +36,24 @@ A badge tells learners that monitoring is on. Screen sharing is requested with a
 ## Suggested notice
 
 > During this exam your browser reports whether it is active, which page you are on, and device information such as battery and connection quality. Staff can see this live and in a report. Screen sharing, if requested, is your choice and only your screen is captured while the exam is open.
+
+## Telling learners before they start (1.1.0)
+
+When monitoring is on, learners see a notice on the quiz start page before they begin. It says what the heartbeat records (connection, leaving the page, tab and window switches, copy and paste, never answers or keystrokes), the screen sharing mode, how often screenshots are taken, who can see them, how long they are kept, and whether the camera check is on. The consent card during the attempt repeats the interval and the retention period.
+
+The notice informs; it does not ask for a separate agreement. If your institution needs a recorded "I agree" before the attempt starts, that needs a quiz access rule plugin, which is not part of Exam Heartbeat.
+
+
+## Live view (1.2.0)
+
+Live view lets a proctor watch a shared screen as it is now. While someone watches, the learner's browser sends a small picture every two seconds. Only the newest picture exists, as one file per attempt; it is deleted as soon as nobody watches, and old ones are cleared every minute. Live view is never recorded and never joins the screenshots. The learner is told before the exam and sees a sign on screen while someone watches. The start of each viewing is written to the learner's timeline. Switch it off per quiz with the **Live view** setting.
+
+## Live video (1.3.0)
+
+Live screen sharing sends the shared screen as a video stream straight from the learner's browser to the proctor's browser (WebRTC). The video is not stored anywhere. Moodle keeps only the connection details (which include network addresses) for as long as someone watches, and deletes them within minutes. The browsers may use the STUN or TURN servers set under *Live video connection servers*; the default public STUN server sees both network addresses. Use your own servers, or none inside one campus network, if that matters to you.
+
+Screen sharing, screenshots and live video are separate quiz settings. A proctor can ask one learner to share even when the quiz does not ask everyone; the learner decides, and the request is written to their timeline.
+
+## The screen sharing window (1.4.0)
+
+Screen sharing runs in a small separate window opened by the learner. It shows what is shared and offers **Stop sharing**; the quiz pages show **Screen shared** and **Stop sharing** in the badge. Closing the window stops the sharing, and proctors see "Stopped sharing screen". The window closes by itself when the attempt ends.

@@ -72,6 +72,12 @@ class provider implements
             'ip' => 'privacy:metadata:session:ip',
             'timecreated' => 'privacy:metadata:session:time',
         ], 'privacy:metadata:event');
+        $items->add_database_table('local_examheartbeat_rtc', [
+            'sessionid' => 'privacy:metadata:rtc:sessionid',
+            'viewerid' => 'privacy:metadata:rtc:viewerid',
+            'offer' => 'privacy:metadata:rtc:offer',
+            'answer' => 'privacy:metadata:rtc:offer',
+        ], 'privacy:metadata:rtc');
         $items->add_database_table('local_examheartbeat_alert', [
             'userid' => 'privacy:metadata:alert:userid',
             'type' => 'privacy:metadata:alert:type',
@@ -190,11 +196,17 @@ class provider implements
             }
             $quizid = (int) $cm->instance;
             $data = [
-                'sessions' => array_values($DB->get_records('local_examheartbeat_session', ['quizid' => $quizid, 'userid' => $userid])),
+                'sessions' => array_values($DB->get_records(
+                    'local_examheartbeat_session',
+                    ['quizid' => $quizid, 'userid' => $userid]
+                )),
                 'events' => array_values($DB->get_records('local_examheartbeat_event', ['quizid' => $quizid, 'userid' => $userid])),
                 'alerts' => array_values($DB->get_records('local_examheartbeat_alert', ['quizid' => $quizid, 'userid' => $userid])),
                 'notes' => array_values($DB->get_records('local_examheartbeat_note', ['quizid' => $quizid, 'userid' => $userid])),
-                'notes_authored' => array_values($DB->get_records('local_examheartbeat_note', ['quizid' => $quizid, 'authorid' => $userid])),
+                'notes_authored' => array_values($DB->get_records(
+                    'local_examheartbeat_note',
+                    ['quizid' => $quizid, 'authorid' => $userid]
+                )),
                 'screenshots' => array_values($DB->get_records(
                     'local_examheartbeat_shot',
                     ['quizid' => $quizid, 'userid' => $userid],
@@ -286,6 +298,11 @@ class provider implements
             if ($context) {
                 $fs->delete_area_files($context->id, 'local_examheartbeat', screenshots::AREA, $shot->id);
             }
+        }
+        // Live view frames, if any are left.
+        foreach ($DB->get_records_select('local_examheartbeat_session', $learner, $learnerparams, '', 'id, cmid') as $session) {
+            \local_examheartbeat\local\live::clear($session);
+            \local_examheartbeat\local\live::rtc_stop($session);
         }
         $commands = $DB->get_fieldset_select('local_examheartbeat_command', 'id', $learner, $learnerparams);
         if ($commands) {

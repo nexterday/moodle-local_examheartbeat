@@ -604,7 +604,9 @@ class report {
                 $params
             );
             foreach ($records as $record) {
-                $marks[(int) $record->questionusageid][(int) $record->slot] = $record->fraction === null ? 0.0 : (float) $record->fraction;
+                $marks[(int) $record->questionusageid][(int) $record->slot] = $record->fraction === null
+                    ? 0.0
+                    : (float) $record->fraction;
                 $slots[(int) $record->slot] = true;
             }
             $records->close();
@@ -638,7 +640,11 @@ class report {
         $salt = (string) get_site_identifier();
         foreach ($report['incidents']['items'] as &$item) {
             if ($item['userid']) {
-                $item['name'] = get_string('learnerlabel', 'local_examheartbeat', strtoupper(substr(sha1($salt . $item['userid']), 0, 5)));
+                $item['name'] = get_string(
+                    'learnerlabel',
+                    'local_examheartbeat',
+                    strtoupper(substr(sha1($salt . $item['userid']), 0, 5))
+                );
             }
             unset($item['userid'], $item['alertid']);
         }

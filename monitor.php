@@ -49,6 +49,7 @@ $roles = [];
 foreach (\local_examheartbeat\local\overrides::grantable_roles($context) as $id => $name) {
     $roles[] = ['id' => (int) $id, 'name' => $name];
 }
+$caps['siteconfig'] = has_capability('moodle/site:config', context_system::instance());
 $cfg = \local_examheartbeat\local\config_manager::get((int) $quiz->id);
 
 $config = [
@@ -69,6 +70,9 @@ $config = [
         'results' => (new moodle_url('/mod/quiz/report.php', ['id' => $cm->id, 'mode' => 'overview']))->out(false),
         'ops' => (new moodle_url('/local/examheartbeat/index.php'))->out(false),
         'export' => (new moodle_url('/local/examheartbeat/export.php', ['cmid' => $cm->id]))->out(false),
+        'gallery' => $caps['viewscreens']
+            ? (new moodle_url('/local/examheartbeat/screenshots.php', ['cmid' => $cm->id]))->out(false)
+            : '',
     ],
     'open' => $open,
     'userid' => (int) $USER->id,
@@ -87,6 +91,9 @@ echo $OUTPUT->render_from_template('local_examheartbeat/monitor', [
     'canreport' => $caps['report'],
     'canannotate' => $caps['annotate'],
     'canmessage' => $caps['message'],
+    'learnersurl' => ($caps['report'] || $caps['viewscreens'])
+        ? (new moodle_url('/local/examheartbeat/learners.php', ['cmid' => $cm->id]))->out(false)
+        : '',
     'configjson' => json_encode($config),
 ]);
 echo $OUTPUT->footer();

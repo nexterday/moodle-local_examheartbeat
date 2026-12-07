@@ -40,7 +40,10 @@ $link = \local_examheartbeat\local\share::resolve($token, $now);
 if (!$link) {
     http_response_code(404);
     echo '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>' .
-        s(get_string('sharegone', 'local_examheartbeat')) . '</title></head><body style="font:16px system-ui;margin:3rem auto;max-width:34rem">' .
+        s(get_string(
+            'sharegone',
+            'local_examheartbeat'
+        )) . '</title></head><body style="font:16px system-ui;margin:3rem auto;max-width:34rem">' .
         '<h1>' . s(get_string('sharegone', 'local_examheartbeat')) . '</h1><p>' .
         s(get_string('sharegone_desc', 'local_examheartbeat')) . '</p></body></html>';
     exit;
@@ -53,8 +56,13 @@ if ($link->anonymise) {
     $data = \local_examheartbeat\local\report::anonymise($data);
 }
 $blocks = \local_examheartbeat\local\report_format::blocks($data);
-echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' .
-    '<meta name="robots" content="noindex,nofollow"><title>' . s(get_string('rep_title', 'local_examheartbeat', format_string($quiz->name))) .
+echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta ' .
+    'name="viewport" content="width=device-width,initial-scale=1">' .
+    '<meta name="robots" content="noindex,nofollow"><title>' . s(get_string(
+        'rep_title',
+        'local_examheartbeat',
+        format_string($quiz->name)
+    )) .
     '</title></head><body style="margin:0;padding:24px;background:#f7f9fb">' .
     \local_examheartbeat\local\report_format::html($blocks, true) .
     '<p style="text-align:center;color:#64748b;font:12px system-ui;margin-top:32px">' .

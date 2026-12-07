@@ -85,7 +85,15 @@ class commands {
      * @param int $expires When the command stops being delivered, 0 for never.
      * @return int[] Ids of the commands.
      */
-    private static function create(int $quizid, array $userids, string $type, array $payload, int $by, int $now, int $expires): array {
+    private static function create(
+        int $quizid,
+        array $userids,
+        string $type,
+        array $payload,
+        int $by,
+        int $now,
+        int $expires
+    ): array {
         global $DB;
         $targets = $userids ?: [0];
         $ids = [];
@@ -119,7 +127,17 @@ class commands {
         self::create($quizid, $userids, 'message', $clean, $by, $now, 0);
         $sessions = self::live_sessions($quizid, $userids);
         foreach ($sessions as $session) {
-            events::log((int) $quizid, (int) $session->id, (int) $session->userid, 'message_sent', logic::SEV_INFO, $clean['subject'], '', $by, $now);
+            events::log(
+                (int) $quizid,
+                (int) $session->id,
+                (int) $session->userid,
+                'message_sent',
+                logic::SEV_INFO,
+                $clean['subject'],
+                '',
+                $by,
+                $now
+            );
         }
         return count($sessions);
     }
@@ -157,6 +175,30 @@ class commands {
     }
 
     /**
+     * Asks learners to share their screen, even when the quiz does not ask everyone.
+     *
+     * The learner still decides: their browser shows the request and they can say no.
+     *
+     * @param int $quizid Quiz id.
+     * @param int[] $userids Learners, empty for everyone.
+     * @param int $by The proctor.
+     * @param int|null $now Current time.
+     * @return int Number of learners asked.
+     */
+    public static function request_screen(int $quizid, array $userids, int $by, ?int $now = null): int {
+        global $DB;
+        $now = $now ?? time();
+        self::create($quizid, $userids, 'askscreen', ['by' => $by], $by, $now, $now + 600);
+        $sessions = self::live_sessions($quizid, $userids);
+        foreach ($sessions as $session) {
+            $DB->set_field('local_examheartbeat_session', 'screenrequest', $now, ['id' => $session->id]);
+            events::log((int) $quizid, (int) $session->id, (int) $session->userid, 'screenshare_requested', logic::SEV_INFO, '', '',
+                $by, $now);
+        }
+        return count($sessions);
+    }
+
+    /**
      * Asks learners' browsers for a fresh screenshot.
      *
      * @param int $quizid Quiz id.
@@ -170,7 +212,17 @@ class commands {
         self::create($quizid, $userids, 'snapshot', ['by' => $by], $by, $now, $now + 120);
         $sessions = self::live_sessions($quizid, $userids);
         foreach ($sessions as $session) {
-            events::log((int) $quizid, (int) $session->id, (int) $session->userid, 'snapshot_requested', logic::SEV_INFO, '', '', $by, $now);
+            events::log(
+                (int) $quizid,
+                (int) $session->id,
+                (int) $session->userid,
+                'snapshot_requested',
+                logic::SEV_INFO,
+                '',
+                '',
+                $by,
+                $now
+            );
         }
         return count($sessions);
     }
@@ -298,15 +350,17 @@ class commands {
      *
      * @param \stdClass $session The learner's session.
      * @param int $now Current time.
+     * @param string[] $types Command types this browser handles.
      * @return array[] Each with id, type and payload (JSON).
      */
-    public static function pull(\stdClass $session, int $now): array {
+    public static function pull(\stdClass $session, int $now, array $types = ['message', 'snapshot', 'askscreen']): array {
         global $DB;
+        [$typesql, $typeparams] = $DB->get_in_or_equal($types ?: ['none'], SQL_PARAMS_NAMED, 'ct');
         $rows = $DB->get_records_sql(
             "SELECT c.*
                FROM {local_examheartbeat_command} c
               WHERE c.quizid = :quizid AND (c.userid = 0 OR c.userid = :userid)
-                    AND c.type IN ('message', 'snapshot') AND c.timecreated >= :since
+                    AND c.type $typesql AND c.timecreated >= :since
                     AND (c.expires = 0 OR c.expires > :now)
                     AND NOT EXISTS (SELECT 1 FROM {local_examheartbeat_receipt} r
                                      WHERE r.commandid = c.id AND r.userid = :userid2)
@@ -317,7 +371,7 @@ class commands {
                 'userid2' => $session->userid,
                 'since' => max(0, (int) $session->timestart - 300),
                 'now' => $now,
-            ],
+            ] + $typeparams,
             0,
             10
         );

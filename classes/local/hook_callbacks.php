@@ -37,6 +37,7 @@ class hook_callbacks {
         }
         if ($PAGE->pagetype === 'mod-quiz-view') {
             self::staff_link($hook);
+            self::learner_notice($hook);
             return;
         }
         if (!in_array($PAGE->pagetype, ['mod-quiz-attempt', 'mod-quiz-summary'], true)) {
@@ -54,6 +55,9 @@ class hook_callbacks {
         if (!$cfg['enabled']) {
             return;
         }
+        $strings = strings::student();
+        // The consent card states the real screenshot interval and how long screenshots are kept.
+        $strings['stu_consent'] = notice::consent($cfg, screenshots::retention_days());
         $hook->add_html(\html_writer::div('', '', [
             'id' => 'ehb-beacon-config',
             'hidden' => 'hidden',
@@ -61,8 +65,12 @@ class hook_callbacks {
                 'interval' => $cfg['interval'],
                 'screenmode' => $cfg['screenmode'],
                 'shotinterval' => $cfg['shotinterval'],
+                'screenshots' => $cfg['screenshots'],
+                'liveview' => $cfg['liveview'],
+                'ice' => live::ice_servers(),
+                'captureurl' => (new \moodle_url('/local/examheartbeat/capture.php', ['attempt' => $attempt->id]))->out(false),
                 'cameramode' => $cfg['cameramode'],
-                'strings' => strings::student(),
+                'strings' => $strings,
             ]),
         ]));
         $PAGE->requires->js_call_amd('local_examheartbeat/beacon', 'init', [['attemptid' => (int) $attempt->id]]);
@@ -107,6 +115,33 @@ class hook_callbacks {
                 ['class' => 'ehb-qlink-sub']
             );
         }
-        $hook->add_html(\html_writer::div($links, 'ehb ehb-qlink', ['data-theme' => 'dark']));
+        if ($any && (has_capability('local/examheartbeat:report', $PAGE->context)
+                || has_capability('local/examheartbeat:viewscreens', $PAGE->context))) {
+            $links .= \html_writer::link(
+                new \moodle_url('/local/examheartbeat/learners.php', ['cmid' => $PAGE->cm->id]),
+                get_string('lr_listlink', 'local_examheartbeat'),
+                ['class' => 'ehb-qlink-sub']
+            );
+        }
+        $hook->add_html(\html_writer::div($links, 'ehb ehb-qlink', ['data-theme' => 'light']));
+    }
+
+    /**
+     * Tells a learner on the quiz start page what is monitored, before they start the attempt.
+     *
+     * @param \core\hook\output\before_footer_html_generation $hook The hook.
+     */
+    private static function learner_notice(\core\hook\output\before_footer_html_generation $hook): void {
+        global $PAGE;
+        if (!$PAGE->cm || $PAGE->cm->modname !== 'quiz' || has_capability('local/examheartbeat:view', $PAGE->context)
+                || !has_capability('mod/quiz:attempt', $PAGE->context)) {
+            return;
+        }
+        $cfg = config_manager::get((int) $PAGE->cm->instance);
+        if (!$cfg['enabled']) {
+            return;
+        }
+        $hook->add_html(notice::html($cfg, screenshots::retention_days()));
+        $PAGE->requires->js_amd_inline(notice::placement_js());
     }
 }

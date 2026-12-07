@@ -39,7 +39,13 @@ class rules {
             $detail = $event['detail'] ?? '';
             switch ($event['type']) {
                 case 'ipchanged':
-                    alerts::raise($s, 'ipchanged', logic::SEV_CRITICAL, ['detail' => $detail, 'changes' => (int) $s->ipchanges], $now);
+                    alerts::raise(
+                        $s,
+                        'ipchanged',
+                        logic::SEV_CRITICAL,
+                        ['detail' => $detail, 'changes' => (int) $s->ipchanges],
+                        $now
+                    );
                     break;
                 case 'uachanged':
                     alerts::raise($s, 'uachanged', logic::SEV_WARNING, ['detail' => $detail], $now);
@@ -111,7 +117,17 @@ class rules {
             $severity = $battery === 'critical' ? logic::SEV_CRITICAL : logic::SEV_WARNING;
             $result = alerts::raise($s, 'batterylow', $severity, ['level' => (int) $s->battery], $now, false);
             if ($result['isnew']) {
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'batterylow', $severity, (string) $s->battery, '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'batterylow',
+                    $severity,
+                    (string) $s->battery,
+                    '',
+                    0,
+                    $now
+                );
             }
         } else if ($battery === 'ok') {
             alerts::resolve_types((int) $s->id, ['batterylow']);
@@ -120,18 +136,51 @@ class rules {
         $net = logic::net_state((int) $s->latency, (string) $s->nettype, $cfg['latencyms']);
         if ($net !== 'ok') {
             $severity = $net === 'bad' ? logic::SEV_CRITICAL : logic::SEV_WARNING;
-            $result = alerts::raise($s, 'slownet', $severity, ['latency' => (int) $s->latency, 'net' => (string) $s->nettype], $now, false);
+            $result = alerts::raise(
+                $s,
+                'slownet',
+                $severity,
+                ['latency' => (int) $s->latency, 'net' => (string) $s->nettype],
+                $now,
+                false
+            );
             if ($result['isnew']) {
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'slownet', $severity, (string) $s->latency, '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'slownet',
+                    $severity,
+                    (string) $s->latency,
+                    '',
+                    0,
+                    $now
+                );
             }
         } else {
             alerts::resolve_types((int) $s->id, ['slownet']);
         }
 
         if (logic::stalled((int) $s->maxlag, $cfg['lagms'])) {
-            $result = alerts::raise($s, 'stalled', logic::SEV_WARNING, ['lag' => (int) $s->maxlag, 'count' => (int) $s->stalls], $now);
+            $result = alerts::raise(
+                $s,
+                'stalled',
+                logic::SEV_WARNING,
+                ['lag' => (int) $s->maxlag, 'count' => (int) $s->stalls],
+                $now
+            );
             if ($result['isnew']) {
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'stalled', logic::SEV_WARNING, (string) $s->maxlag, '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'stalled',
+                    logic::SEV_WARNING,
+                    (string) $s->maxlag,
+                    '',
+                    0,
+                    $now
+                );
             }
         } else {
             alerts::resolve_types((int) $s->id, ['stalled']);
@@ -141,14 +190,31 @@ class rules {
             $severity = $cfg['cameramode'] >= 2 ? logic::SEV_CRITICAL : logic::SEV_WARNING;
             $result = alerts::raise($s, 'camera', $severity, ['state' => (int) $s->camstate], $now, false);
             if ($result['isnew']) {
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'camera_lost', $severity, (string) $s->camstate, '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'camera_lost',
+                    $severity,
+                    (string) $s->camstate,
+                    '',
+                    0,
+                    $now
+                );
             }
         } else if ((int) $s->camstate === 1) {
             alerts::resolve_types((int) $s->id, ['camera']);
         }
 
         if ($cfg['sebcheck'] && !$s->seb && seb::required((int) $s->quizid)) {
-            $result = alerts::raise($s, 'sebmissing', logic::SEV_CRITICAL, ['ua' => logic::ua_label((string) $s->useragent)], $now, false);
+            $result = alerts::raise(
+                $s,
+                'sebmissing',
+                logic::SEV_CRITICAL,
+                ['ua' => logic::ua_label((string) $s->useragent)],
+                $now,
+                false
+            );
             if ($result['isnew']) {
                 events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'sebmissing', logic::SEV_CRITICAL, '', '', 0, $now);
             }
@@ -175,10 +241,30 @@ class rules {
             $s->status = $status;
             if ($status === logic::STATUS_LOST) {
                 $gap = $now - (int) $s->lastbeat;
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'lost', logic::SEV_CRITICAL, (string) $gap, '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'lost',
+                    logic::SEV_CRITICAL,
+                    (string) $gap,
+                    '',
+                    0,
+                    $now
+                );
                 alerts::raise($s, 'lost', logic::SEV_CRITICAL, ['secs' => $gap], $now);
             } else if ($status === logic::STATUS_IDLE) {
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'idle', logic::SEV_WARNING, (string) $s->idlesecs, '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'idle',
+                    logic::SEV_WARNING,
+                    (string) $s->idlesecs,
+                    '',
+                    0,
+                    $now
+                );
                 alerts::raise($s, 'inactive', logic::SEV_WARNING, ['secs' => (int) $s->idlesecs], $now);
             }
             if ($previous === logic::STATUS_LOST && $status !== logic::STATUS_LOST) {
@@ -195,7 +281,17 @@ class rules {
             $since = max((int) $s->pagesince, (int) $s->answeredsince);
             $result = alerts::raise($s, 'stuck', logic::SEV_WARNING, ['secs' => $now - $since], $now, false);
             if ($result['isnew']) {
-                events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, 'stuck', logic::SEV_WARNING, (string) ($now - $since), '', 0, $now);
+                events::log(
+                    (int) $s->quizid,
+                    (int) $s->id,
+                    (int) $s->userid,
+                    'stuck',
+                    logic::SEV_WARNING,
+                    (string) ($now - $since),
+                    '',
+                    0,
+                    $now
+                );
             }
         } else {
             alerts::resolve_types((int) $s->id, ['stuck']);
@@ -319,7 +415,14 @@ class rules {
                 continue;
             }
             $url = new \moodle_url('/local/examheartbeat/monitor.php', ['cmid' => $cm->id, 'open' => 'report']);
-            $recipients = get_users_by_capability(\context_module::instance($cm->id), 'local/examheartbeat:report', 'u.*', '', 0, 20);
+            $recipients = get_users_by_capability(
+                \context_module::instance($cm->id),
+                'local/examheartbeat:report',
+                'u.*',
+                '',
+                0,
+                20
+            );
             foreach ($recipients as $user) {
                 $message = new \core\message\message();
                 $message->component = 'local_examheartbeat';
@@ -327,7 +430,11 @@ class rules {
                 $message->userfrom = \core_user::get_noreply_user();
                 $message->userto = $user;
                 $message->subject = get_string('ended_subject', 'local_examheartbeat', format_string($cm->name));
-                $message->fullmessage = get_string('ended_body', 'local_examheartbeat', format_string($cm->name)) . "\n" . $url->out(false);
+                $message->fullmessage = get_string(
+                    'ended_body',
+                    'local_examheartbeat',
+                    format_string($cm->name)
+                ) . "\n" . $url->out(false);
                 $message->fullmessageformat = FORMAT_PLAIN;
                 $message->fullmessagehtml = '';
                 $message->smallmessage = get_string('ended_small', 'local_examheartbeat', format_string($cm->name));

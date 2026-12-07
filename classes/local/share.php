@@ -157,7 +157,18 @@ class share {
             $to->lastname = '';
             $to->mailformat = 1;
             $to->emailstop = 0;
-            $ok = email_to_user($to, \core_user::get_noreply_user(), $subject, $text, $html, '', '', true, $from->email, fullname($from));
+            $ok = email_to_user(
+                $to,
+                \core_user::get_noreply_user(),
+                $subject,
+                $text,
+                $html,
+                '',
+                '',
+                true,
+                $from->email,
+                fullname($from)
+            );
             if ($ok) {
                 $sent[] = $address;
             } else {

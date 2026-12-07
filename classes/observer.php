@@ -77,7 +77,17 @@ class observer {
     public static function attempt_overdue(\mod_quiz\event\attempt_becameoverdue $event): void {
         $session = sessions::get((int) $event->objectid);
         if ($session) {
-            events::log((int) $session->quizid, (int) $session->id, (int) $session->userid, 'overdue', logic::SEV_WARNING, '', '', 0, time());
+            events::log(
+                (int) $session->quizid,
+                (int) $session->id,
+                (int) $session->userid,
+                'overdue',
+                logic::SEV_WARNING,
+                '',
+                '',
+                0,
+                time()
+            );
         }
     }
 
@@ -96,7 +106,17 @@ class observer {
         }
         $session = sessions::latest_for_user($quizid, $userid);
         if ($session && $session->status !== logic::STATUS_FINISHED) {
-            events::log($quizid, (int) $session->id, $userid, 'override_changed', logic::SEV_INFO, '', '', (int) $event->userid, time());
+            events::log(
+                $quizid,
+                (int) $session->id,
+                $userid,
+                'override_changed',
+                logic::SEV_INFO,
+                '',
+                '',
+                (int) $event->userid,
+                time()
+            );
         }
     }
 }

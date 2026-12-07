@@ -40,7 +40,10 @@ $data = \local_examheartbeat\local\ops_center::build((int) $USER->id, $now);
 $prepare = static function (array $items) use ($now): array {
     foreach ($items as &$item) {
         $item['url'] = (new moodle_url('/local/examheartbeat/monitor.php', ['cmid' => $item['cmid']]))->out(false);
-        $item['reporturl'] = (new moodle_url('/local/examheartbeat/monitor.php', ['cmid' => $item['cmid'], 'open' => 'report']))->out(false);
+        $item['reporturl'] = (new moodle_url(
+            '/local/examheartbeat/monitor.php',
+            ['cmid' => $item['cmid'], 'open' => 'report']
+        ))->out(false);
         $item['opentext'] = $item['timeopen'] ? userdate($item['timeopen'], get_string('strftimedatetimeshort')) : '';
         $item['closetext'] = $item['timeclose'] ? userdate($item['timeclose'], get_string('strftimedatetimeshort')) : '';
         $item['lasttext'] = $item['lastactive'] ? userdate($item['lastactive'], get_string('strftimedatetimeshort')) : '';

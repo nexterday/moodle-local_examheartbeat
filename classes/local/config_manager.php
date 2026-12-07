@@ -37,7 +37,9 @@ class config_manager {
         'pastelimit' => 3,
         'ipmode' => 1,
         'screenmode' => 0,
-        'shotinterval' => 60,
+        'screenshots' => 1,
+        'shotinterval' => 10,
+        'liveview' => 1,
         'timelowsecs' => 300,
         'fastpercent' => 15,
         'notifyteachers' => 0,
@@ -60,7 +62,9 @@ class config_manager {
         'pastelimit' => [1, 100],
         'ipmode' => [0, 2],
         'screenmode' => [0, 3],
+        'screenshots' => [0, 1],
         'shotinterval' => [0, 600],
+        'liveview' => [0, 1],
         'timelowsecs' => [60, 1800],
         'fastpercent' => [0, 90],
         'notifyteachers' => [0, 1],
@@ -69,6 +73,14 @@ class config_manager {
         'lagms' => [1000, 60000],
         'cameramode' => [0, 2],
         'sebcheck' => [0, 1],
+    ];
+
+    /**
+     * @var string[] Settings a teacher chooses per quiz, in the quiz settings or the dashboard. Everything else (how often
+     * browsers report, thresholds, screenshot interval) is the administrator's, because it costs server time.
+     */
+    public const TEACHER = [
+        'enabled', 'screenmode', 'screenshots', 'liveview', 'cameramode', 'ipmode', 'sebcheck', 'notifyteachers',
     ];
 
     /** @var array Settings per quiz, kept for the length of a request. */
@@ -97,6 +109,10 @@ class config_manager {
             $out[$key] = logic::clamp($value, $min, $max);
         }
         $out['lostsecs'] = max($out['lostsecs'], $out['interval'] * 2 + 5);
+        // The server keeps at most one scheduled screenshot every five seconds, so a shorter interval means five.
+        if ($out['shotinterval'] > 0) {
+            $out['shotinterval'] = max(5, $out['shotinterval']);
+        }
         return $out;
     }
 
@@ -115,35 +131,51 @@ class config_manager {
     }
 
     /**
-     * Effective settings of a quiz.
+     * Settings stored for one quiz: the teacher's choices, and anything an administrator set for this quiz only.
+     *
+     * @param int $quizid Quiz id.
+     * @return array Only the keys that were stored.
+     */
+    public static function stored(int $quizid): array {
+        global $DB;
+        $json = $DB->get_field('local_examheartbeat_config', 'config', ['quizid' => $quizid]);
+        $stored = $json ? json_decode($json, true) : null;
+        return is_array($stored) ? array_intersect_key($stored, self::RANGES) : [];
+    }
+
+    /**
+     * Effective settings of a quiz: the site defaults, overlaid with what is stored for the quiz.
      *
      * @param int $quizid Quiz id.
      * @return array
      */
     public static function get(int $quizid): array {
-        global $DB;
         if (isset(self::$cache[$quizid])) {
             return self::$cache[$quizid];
         }
-        $defaults = self::site_defaults();
-        $json = $DB->get_field('local_examheartbeat_config', 'config', ['quizid' => $quizid]);
-        $stored = $json ? json_decode($json, true) : null;
-        self::$cache[$quizid] = self::clean(is_array($stored) ? $stored : [], $defaults);
+        self::$cache[$quizid] = self::clean(self::stored($quizid) + self::site_defaults());
         return self::$cache[$quizid];
     }
 
     /**
-     * Saves the settings of a quiz.
+     * Saves settings of a quiz. Teachers change only their own settings; the rest stays with the site defaults.
      *
      * @param int $quizid Quiz id.
      * @param array $values New settings, partial updates are fine.
+     * @param bool $all Also store the administrator's settings for this quiz (site administrators only).
      * @return array The settings now in effect.
      */
-    public static function save(int $quizid, array $values): array {
+    public static function save(int $quizid, array $values, bool $all = false): array {
         global $DB;
-        $clean = self::clean($values, self::get($quizid));
+        $stored = self::stored($quizid);
+        foreach ($values as $key => $value) {
+            if (isset(self::RANGES[$key]) && ($all || in_array($key, self::TEACHER, true))) {
+                $stored[$key] = (int) $value;
+            }
+        }
+        $stored = array_intersect_key(self::clean($stored + self::site_defaults()), $stored);
         $row = $DB->get_record('local_examheartbeat_config', ['quizid' => $quizid]);
-        $json = json_encode($clean);
+        $json = json_encode($stored);
         if ($row) {
             $row->config = $json;
             $row->timemodified = time();

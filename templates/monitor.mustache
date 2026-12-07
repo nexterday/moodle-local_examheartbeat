@@ -34,6 +34,7 @@
     * canreport - bool
     * canannotate - bool
     * canmessage - bool
+    * learnersurl - string, link to the learner list, empty when the user may see neither reports nor screenshots
     * configjson - string, the JSON settings for the script
 
     Example context (json):
@@ -46,10 +47,11 @@
         "canreport": true,
         "canannotate": true,
         "canmessage": true,
+        "learnersurl": "#",
         "configjson": "{}"
     }
 }}
-<div class="ehb ehb-monitor" data-region="root" data-config="{{configjson}}" data-theme="dusk" data-accent="coral" data-density="cozy" data-view="wall">
+<div class="ehb ehb-monitor" data-region="root" data-config="{{configjson}}" data-theme="light" data-accent="coral" data-density="cozy" data-view="wall">
     <header class="ehb-top">
         <div class="ehb-brand">
             <a class="ehb-iconbtn" href="{{{opsurl}}}" title="{{#str}} opscenter, local_examheartbeat {{/str}}" aria-label="{{#str}} opscenter, local_examheartbeat {{/str}}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
@@ -90,6 +92,7 @@
         <div class="ehb-actions">
             {{#canmessage}}<button type="button" class="btn btn-sm btn-primary" data-action="broadcast"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> {{#str}} js_broadcast, local_examheartbeat {{/str}}</button>{{/canmessage}}
             {{#canannotate}}<button type="button" class="btn btn-sm btn-outline-secondary" data-action="incidents"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> {{#str}} js_incidents, local_examheartbeat {{/str}}</button>{{/canannotate}}
+            {{#learnersurl}}<a class="btn btn-sm btn-outline-secondary" href="{{{learnersurl}}}"><i class="fa-solid fa-users-viewfinder" aria-hidden="true"></i> {{#str}} lr_listlink, local_examheartbeat {{/str}}</a>{{/learnersurl}}
             {{#canreport}}<button type="button" class="btn btn-sm btn-outline-secondary" data-action="report"><i class="fa-solid fa-file-lines" aria-hidden="true"></i> {{#str}} js_report, local_examheartbeat {{/str}}</button>{{/canreport}}
             {{#canconfigure}}<button type="button" class="btn btn-sm btn-outline-secondary" data-action="settings"><i class="fa-solid fa-sliders" aria-hidden="true"></i> {{#str}} js_settings, local_examheartbeat {{/str}}</button>{{/canconfigure}}
         </div>

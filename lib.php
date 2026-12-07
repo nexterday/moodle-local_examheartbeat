@@ -61,7 +61,11 @@ function local_examheartbeat_extend_settings_navigation(settings_navigation $set
  * @param stdClass $course The course.
  * @param context_course $context The course context.
  */
-function local_examheartbeat_extend_navigation_course(navigation_node $parentnode, stdClass $course, context_course $context): void {
+function local_examheartbeat_extend_navigation_course(
+    navigation_node $parentnode,
+    stdClass $course,
+    context_course $context
+): void {
     if (!has_capability('local/examheartbeat:view', $context)) {
         return;
     }
@@ -88,7 +92,15 @@ function local_examheartbeat_extend_navigation_course(navigation_node $parentnod
  * @param array $options Options.
  * @return bool False when the file cannot be served.
  */
-function local_examheartbeat_pluginfile($course, $cm, $context, string $filearea, array $args, bool $forcedownload, array $options = []): bool {
+function local_examheartbeat_pluginfile(
+    $course,
+    $cm,
+    $context,
+    string $filearea,
+    array $args,
+    bool $forcedownload,
+    array $options = []
+): bool {
     global $DB;
     if ($context->contextlevel !== CONTEXT_MODULE || $filearea !== 'screenshot') {
         return false;
@@ -107,4 +119,71 @@ function local_examheartbeat_pluginfile($course, $cm, $context, string $filearea
     }
     send_stored_file($file, 0, 0, $forcedownload, ['cacheability' => 'private'] + $options);
     return true;
+}
+
+/**
+ * Adds the teacher's Exam Heartbeat options to the quiz settings form.
+ *
+ * Monitoring is on by default. How often browsers report, the screenshot interval and the alert thresholds stay with the
+ * site administrator, because they cost server time.
+ *
+ * @param moodleform_mod $formwrapper The form wrapper.
+ * @param MoodleQuickForm $mform The form.
+ */
+function local_examheartbeat_coursemodule_standard_elements($formwrapper, $mform): void {
+    $current = $formwrapper->get_current();
+    if (empty($current->modulename) || $current->modulename !== 'quiz'
+            || !has_capability('local/examheartbeat:configure', $formwrapper->get_context())) {
+        return;
+    }
+    $cfg = !empty($current->instance)
+        ? \local_examheartbeat\local\config_manager::get((int) $current->instance)
+        : \local_examheartbeat\local\config_manager::site_defaults();
+    $choices = [
+        'screenmode' => ['off', 'optional', 'required', 'enforced'],
+        'cameramode' => ['off', 'optional', 'required'],
+        'ipmode' => ['off', 'anychange', 'subnetchange'],
+    ];
+    $mform->addElement('header', 'ehb_header', get_string('qs_header', 'local_examheartbeat'));
+    foreach (\local_examheartbeat\local\config_manager::TEACHER as $key) {
+        $name = 'ehb_' . $key;
+        $label = get_string('cfg_' . $key, 'local_examheartbeat');
+        if (isset($choices[$key])) {
+            $options = [];
+            foreach ($choices[$key] as $value => $word) {
+                $options[$value] = get_string('opt_' . $word, 'local_examheartbeat');
+            }
+            $mform->addElement('select', $name, $label, $options);
+        } else {
+            $mform->addElement('advcheckbox', $name, $label);
+        }
+        $mform->setType($name, PARAM_INT);
+        $mform->setDefault($name, (int) $cfg[$key]);
+        $mform->addHelpButton($name, 'cfg_' . $key, 'local_examheartbeat');
+        if ($key !== 'enabled') {
+            $mform->hideIf($name, 'ehb_enabled', 'notchecked');
+        }
+    }
+    $mform->addElement('static', 'ehb_admin', '', get_string('qs_admin', 'local_examheartbeat'));
+}
+
+/**
+ * Saves the teacher's Exam Heartbeat options from the quiz settings form.
+ *
+ * @param stdClass $data Form data.
+ * @param stdClass $course Course.
+ * @return stdClass
+ */
+function local_examheartbeat_coursemodule_edit_post_actions($data, $course) {
+    if (empty($data->modulename) || $data->modulename !== 'quiz' || empty($data->instance) || !isset($data->ehb_enabled)) {
+        return $data;
+    }
+    $values = [];
+    foreach (\local_examheartbeat\local\config_manager::TEACHER as $key) {
+        if (isset($data->{'ehb_' . $key})) {
+            $values[$key] = (int) $data->{'ehb_' . $key};
+        }
+    }
+    \local_examheartbeat\local\config_manager::save((int) $data->instance, $values);
+    return $data;
 }

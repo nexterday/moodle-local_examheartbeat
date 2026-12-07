@@ -46,7 +46,10 @@ class screenshots {
         global $DB;
         $base64 = preg_replace('#^data:image/jpeg;base64,#', '', $base64);
         $binary = base64_decode($base64, true);
-        if ($binary === false || strlen($binary) < 100 || strlen($binary) > self::MAXBYTES || substr($binary, 0, 3) !== "\xFF\xD8\xFF") {
+        if ($binary === false
+                || strlen($binary) < 100
+                || strlen($binary) > self::MAXBYTES
+                || substr($binary, 0, 3) !== "\xFF\xD8\xFF") {
             throw new \moodle_exception('badscreenshot', 'local_examheartbeat');
         }
         $cfg = config_manager::get((int) $session->quizid);
@@ -55,7 +58,7 @@ class screenshots {
             ['sessionid' => $session->id]
         );
         $reason = in_array($reason, ['periodic', 'requested', 'alert', 'manual'], true) ? $reason : 'periodic';
-        if ($reason === 'periodic' && $last && $now - (int) $last < max(5, (int) ($cfg['shotinterval'] / 2))) {
+        if ($reason === 'periodic' && $last && $now - (int) $last < max(4, (int) ($cfg['shotinterval'] / 2))) {
             throw new \moodle_exception('screenshottoofast', 'local_examheartbeat');
         }
         if ($reason !== 'requested' && $last && $now - (int) $last < 3) {
@@ -83,7 +86,17 @@ class screenshots {
             'mimetype' => 'image/jpeg',
             'userid' => $session->userid,
         ], $binary);
-        events::log((int) $session->quizid, (int) $session->id, (int) $session->userid, 'snapshot_taken', logic::SEV_INFO, $reason, '', 0, $now);
+        events::log(
+            (int) $session->quizid,
+            (int) $session->id,
+            (int) $session->userid,
+            'snapshot_taken',
+            logic::SEV_INFO,
+            $reason,
+            '',
+            0,
+            $now
+        );
         return (int) $id;
     }
 
@@ -125,6 +138,165 @@ class screenshots {
             ];
         }
         return $out;
+    }
+
+    /**
+     * How many days screenshots are kept, 0 for until the quiz is deleted.
+     *
+     * @return int
+     */
+    public static function retention_days(): int {
+        $days = get_config('local_examheartbeat', 'shotretention');
+        return ($days === false || $days === '' || $days === null) ? 90 : max(0, (int) $days);
+    }
+
+    /**
+     * When the oldest screenshot of a quiz will be deleted by the cleanup task.
+     *
+     * @param int $quizid Quiz id.
+     * @return array days (retention), oldest (time taken, 0 if none), deleteat (0 when kept forever or none).
+     */
+    public static function expiry(int $quizid): array {
+        global $DB;
+        $days = self::retention_days();
+        $oldest = (int) $DB->get_field_sql(
+            'SELECT MIN(timecreated) FROM {local_examheartbeat_shot} WHERE quizid = :quizid',
+            ['quizid' => $quizid]
+        );
+        return [
+            'days' => $days,
+            'oldest' => $oldest,
+            'deleteat' => ($days > 0 && $oldest) ? $oldest + $days * DAYSECS : 0,
+        ];
+    }
+
+    /**
+     * Screenshot counts per monitored session of a quiz.
+     *
+     * @param int $quizid Quiz id.
+     * @return array[] count, first and last time, keyed by session id.
+     */
+    public static function counts(int $quizid): array {
+        global $DB;
+        $rows = $DB->get_records_sql(
+            'SELECT sessionid, COUNT(1) AS n, MIN(timecreated) AS firstshot, MAX(timecreated) AS lastshot
+               FROM {local_examheartbeat_shot}
+              WHERE quizid = :quizid
+           GROUP BY sessionid',
+            ['quizid' => $quizid]
+        );
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(int) $row->sessionid] = [
+                'count' => (int) $row->n,
+                'first' => (int) $row->firstshot,
+                'last' => (int) $row->lastshot,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Screenshots of one monitored attempt, oldest first.
+     *
+     * @param \stdClass $session The session.
+     * @param int $offset First row.
+     * @param int $limit Most rows, 0 for all.
+     * @return array[]
+     */
+    public static function for_session(\stdClass $session, int $offset = 0, int $limit = 0): array {
+        global $DB;
+        $rows = $DB->get_records(
+            'local_examheartbeat_shot',
+            ['sessionid' => $session->id],
+            'timecreated ASC, id ASC',
+            '*',
+            $offset,
+            $limit
+        );
+        $contextid = \context_module::instance((int) $session->cmid)->id;
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'id' => (int) $row->id,
+                'time' => (int) $row->timecreated,
+                'reason' => $row->reason,
+                'width' => (int) $row->width,
+                'height' => (int) $row->height,
+                'filesize' => (int) $row->filesize,
+                'url' => \moodle_url::make_pluginfile_url(
+                    $contextid,
+                    'local_examheartbeat',
+                    self::AREA,
+                    $row->id,
+                    '/',
+                    $row->id . '.jpg'
+                )->out(false),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * The stored image of a screenshot.
+     *
+     * @param int $cmid Course module id.
+     * @param int $shotid Screenshot id.
+     * @return \stored_file|null
+     */
+    public static function file(int $cmid, int $shotid): ?\stored_file {
+        $context = \context_module::instance($cmid);
+        $file = get_file_storage()->get_file($context->id, 'local_examheartbeat', self::AREA, $shotid, '/', $shotid . '.jpg');
+        return $file ?: null;
+    }
+
+    /**
+     * Builds a ZIP of the screenshots of some sessions, one folder per learner and attempt, with an index.
+     *
+     * @param \stdClass[] $sessions Sessions with attemptno set.
+     * @param string[] $names Learner names keyed by user id.
+     * @param string $path Where to write the archive.
+     * @return int Number of images added.
+     */
+    public static function zip(array $sessions, array $names, string $path): int {
+        $files = [];
+        $index = [['learner', 'attempt', 'time', 'reason', 'width', 'height', 'file']];
+        $added = 0;
+        foreach ($sessions as $session) {
+            $name = $names[(int) $session->userid] ?? (string) $session->userid;
+            $folder = clean_filename($name . ' - attempt ' . (int) $session->attemptno . ' - ' . (int) $session->userid);
+            foreach (self::for_session($session) as $shot) {
+                $file = self::file((int) $session->cmid, $shot['id']);
+                if (!$file) {
+                    continue;
+                }
+                $entry = $folder . '/' . userdate(
+                    $shot['time'],
+                    '%Y-%m-%d_%H-%M-%S',
+                    99,
+                    false
+                ) . '_' . $shot['reason'] . '_' . $shot['id'] . '.jpg';
+                $files[$entry] = $file;
+                $index[] = [
+                    $name, (int) $session->attemptno, userdate($shot['time'], '%Y-%m-%d %H:%M:%S'), $shot['reason'],
+                    $shot['width'], $shot['height'], $entry,
+                ];
+                $added++;
+            }
+        }
+        $csv = '';
+        foreach ($index as $line) {
+            $csv .= implode(',', array_map(static function ($v) {
+                $v = (string) $v;
+                if ($v !== '' && strpos("=+-@\t\r", $v[0]) !== false) {
+                    $v = "'" . $v;
+                }
+                return '"' . str_replace('"', '""', $v) . '"';
+            }, $line)) . "\r\n";
+        }
+        $files['index.csv'] = [$csv];
+        get_file_packer('application/zip')->archive_to_pathname($files, $path);
+        return $added;
     }
 
     /**

@@ -103,7 +103,10 @@ class report_format {
         $b[] = ['t' => 'h1', 'x' => self::s('rep_title', $q['name'])];
         $b[] = ['t' => 'kv', 'rows' => [
             [self::s('rep_generated'), userdate($r['generated'])],
-            [self::s('rep_window'), $r['window']['first'] ? userdate($r['window']['first']) . ' – ' . userdate($r['window']['last']) : '–'],
+            [
+                self::s('rep_window'),
+                $r['window']['first'] ? userdate($r['window']['first']) . ' – ' . userdate($r['window']['last']) : '–',
+            ],
             [self::s('rep_duration'), self::dur($r['window']['seconds'])],
         ]];
 
@@ -122,7 +125,10 @@ class report_format {
             [self::s('rep_uptime'), self::num($av['uptimepct'], 1, '%')],
             [self::s('rep_outage'), self::s('rep_minutes', $av['outageminutes'])],
             [self::s('rep_massloss'), (string) $av['massloss']],
-            [self::s('rep_peak'), $av['peaklive'] . ($av['peaktime'] ? ' (' . userdate($av['peaktime'], get_string('strftimetime')) . ')' : '')],
+            [
+                self::s('rep_peak'),
+                $av['peaklive'] . ($av['peaktime'] ? ' (' . userdate($av['peaktime'], get_string('strftimetime')) . ')' : ''),
+            ],
             [self::s('rep_beats'), (string) $av['beats']],
         ]];
         if ($av['windows']) {
@@ -135,7 +141,11 @@ class report_format {
                     self::s('rep_minutes', $window['minutes']),
                 ];
             }
-            $b[] = ['t' => 'table', 'head' => [self::s('rep_kind'), self::s('rep_from'), self::s('rep_to'), self::s('rep_length')], 'rows' => $rows];
+            $b[] = [
+                't' => 'table',
+                'head' => [self::s('rep_kind'), self::s('rep_from'), self::s('rep_to'), self::s('rep_length')],
+                'rows' => $rows,
+            ];
         } else {
             $b[] = ['t' => 'p', 'x' => self::s('rep_nooutage')];
         }
@@ -152,7 +162,11 @@ class report_format {
             foreach ($ig['bytype'] as $type => $counts) {
                 $rows[] = [self::s('alert_' . $type), (string) $counts['alerts'], (string) $counts['learners']];
             }
-            $b[] = ['t' => 'table', 'head' => [self::s('rep_alert'), self::s('rep_alerts'), self::s('rep_learners')], 'rows' => $rows];
+            $b[] = [
+                't' => 'table',
+                'head' => [self::s('rep_alert'), self::s('rep_alerts'), self::s('rep_learners')],
+                'rows' => $rows,
+            ];
         }
 
         $dv = $r['devices'];
@@ -167,13 +181,25 @@ class report_format {
         $b[] = ['t' => 'kv', 'rows' => [
             [self::s('rep_seb'), $dv['seb'] . ' / ' . $dv['sessions'] . ' (' . self::num($dv['sebpct'], 1, '%') . ')' .
                 ($dv['sebrequired'] ? ' – ' . self::s('rep_sebrequired') : '')],
-            [self::s('rep_byod'), $dv['byodpct'] === null ? self::s('rep_nolabnet') : $dv['byod'] . ' (' . self::num($dv['byodpct'], 1, '%') . ')'],
+            [
+                self::s('rep_byod'),
+                $dv['byodpct'] === null ? self::s('rep_nolabnet') : $dv['byod'] . ' (' . self::num($dv['byodpct'], 1, '%') . ')',
+            ],
             [self::s('rep_platforms'), $mix($dv['platforms'])],
             [self::s('rep_forms'), $mix($dv['forms'])],
-            [self::s('rep_latency'), $dv['latencymedian'] === null ? '–' : self::num($dv['latencymedian'], 0, ' ms') . ' / ' . self::num($dv['latencyp95'], 0, ' ms')],
+            [
+                self::s('rep_latency'),
+                $dv['latencymedian'] === null
+                    ? '–'
+                    : self::num($dv['latencymedian'], 0, ' ms') . ' / ' . self::num($dv['latencyp95'], 0, ' ms'),
+            ],
             [self::s('rep_stalls'), $dv['stalls'] . ' (' . $dv['learners']['stalled'] . ')'],
             [self::s('rep_restarts'), $dv['restarts'] . ' (' . $dv['learners']['restarts'] . ')'],
-            [self::s('rep_lowbattery'), $dv['learners']['batterylow'] . ($dv['lowestbattery'] !== null ? ' – ' . self::s('rep_lowest', $dv['lowestbattery']) : '')],
+            [
+                self::s('rep_lowbattery'),
+                $dv['learners']['batterylow']
+                    . ($dv['lowestbattery'] !== null ? ' – ' . self::s('rep_lowest', $dv['lowestbattery']) : ''),
+            ],
             [self::s('rep_slownet'), (string) $dv['learners']['slownet']],
             [self::s('rep_cameraissues'), (string) $dv['learners']['camera']],
             [self::s('rep_sebmissing'), (string) $dv['learners']['sebmissing']],
@@ -240,14 +266,29 @@ class report_format {
         } else {
             $rows = [
                 [self::s('rep_n'), (string) $ac['n']],
-                [self::s('rep_mean'), self::num($ac['mean'], 1, '%') . ($ac['cihalf'] !== null ? ' (± ' . self::num($ac['cihalf'], 1) . ')' : '')],
-                [self::s('rep_median'), self::num($ac['median'], 1, '%') . ' (' . self::num($ac['q1'], 1) . ' – ' . self::num($ac['q3'], 1) . ')'],
+                [
+                    self::s('rep_mean'),
+                    self::num($ac['mean'], 1, '%') . ($ac['cihalf'] !== null ? ' (± ' . self::num($ac['cihalf'], 1) . ')' : ''),
+                ],
+                [
+                    self::s('rep_median'),
+                    self::num($ac['median'], 1, '%') . ' (' . self::num($ac['q1'], 1) . ' – ' . self::num($ac['q3'], 1) . ')',
+                ],
                 [self::s('rep_sd'), self::num($ac['sd'], 2)],
                 [self::s('rep_range'), self::num($ac['min'], 1, '%') . ' – ' . self::num($ac['max'], 1, '%')],
-                [self::s('rep_passrate'), $ac['passrate'] === null ? self::s('rep_nopass') : $ac['passcount'] . ' (' . self::num($ac['passrate'], 1, '%') . ')'],
+                [
+                    self::s('rep_passrate'),
+                    $ac['passrate'] === null
+                        ? self::s('rep_nopass')
+                        : $ac['passcount'] . ' (' . self::num($ac['passrate'], 1, '%') . ')',
+                ],
                 [self::s('rep_skew'), self::num($ac['skew'], 2)],
                 [self::s('rep_kurtosis'), self::num($ac['kurtosis'], 2)],
-                [self::s('rep_alpha'), self::num($ac['alpha'], 2) . ($ac['alpha'] !== null ? ' – ' . self::s('rep_alpha_' . self::alpha_band($ac['alpha'])) : '')],
+                [
+                    self::s('rep_alpha'),
+                    self::num($ac['alpha'], 2)
+                        . ($ac['alpha'] !== null ? ' – ' . self::s('rep_alpha_' . self::alpha_band($ac['alpha'])) : ''),
+                ],
                 [self::s('rep_sem'), self::num($ac['sem'], 2)],
                 [self::s('rep_timegrade'), self::num($ac['timegradecorr'], 2)],
             ];
@@ -266,7 +307,11 @@ class report_format {
                     ];
                 }
                 $b[] = ['t' => 'p', 'x' => self::s('rep_problemitems')];
-                $b[] = ['t' => 'table', 'head' => [self::s('rep_slot'), self::s('rep_facility'), self::s('rep_discrimination'), self::s('rep_flag')], 'rows' => $rows];
+                $b[] = [
+                    't' => 'table',
+                    'head' => [self::s('rep_slot'), self::s('rep_facility'), self::s('rep_discrimination'), self::s('rep_flag')],
+                    'rows' => $rows,
+                ];
             }
         }
 
@@ -276,7 +321,12 @@ class report_format {
             $reasons[] = self::s('rep_reason_' . $code, $value);
         }
         $b[] = ['t' => 'h2', 'x' => self::s('rep_s_overall')];
-        $b[] = ['t' => 'verdict', 'level' => $verdict['level'], 'x' => self::s('rep_verdict_' . $verdict['level']), 'reasons' => $reasons];
+        $b[] = [
+            't' => 'verdict',
+            'level' => $verdict['level'],
+            'x' => self::s('rep_verdict_' . $verdict['level']),
+            'reasons' => $reasons,
+        ];
         return $b;
     }
 
@@ -389,7 +439,8 @@ class report_format {
                         $rows .= '<tr><th scope="row">' . $e($row[0]) . '</th><td><span class="ehb-rep-bar" style="width:' .
                             $width . '%"></span></td><td>' . (int) $row[1] . '</td></tr>';
                     }
-                    $out[] = '<p><strong>' . $e($block['title']) . '</strong></p><table class="ehb-rep-bars"><tbody>' . $rows . '</tbody></table>';
+                    $out[] = '<p><strong>' . $e($block['title']) . '</strong></p><table class="ehb-rep-bars"><tbody>' . $rows
+                        . '</tbody></table>';
                     break;
                 case 'verdict':
                     $items = '';
@@ -411,15 +462,20 @@ class report_format {
      * @return string
      */
     public static function css(): string {
-        return '.ehb-rep{font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b2430;max-width:900px;margin:0 auto}' .
-            '.ehb-rep h1{font-size:26px;margin:0 0 12px}.ehb-rep h2{font-size:18px;margin:28px 0 8px;padding-bottom:4px;border-bottom:2px solid #e8edf3}' .
-            '.ehb-rep table{border-collapse:collapse;width:100%;margin:8px 0}.ehb-rep th,.ehb-rep td{padding:6px 10px;text-align:left;' .
+        return '.ehb-rep{font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;' .
+            'color:#1b2430;max-width:900px;margin:0 auto}' .
+            '.ehb-rep h1{font-size:26px;margin:0 0 12px}' .
+            '.ehb-rep h2{font-size:18px;margin:28px 0 8px;padding-bottom:4px;border-bottom:2px solid #e8edf3}' .
+            '.ehb-rep table{border-collapse:collapse;width:100%;margin:8px 0}' .
+            '.ehb-rep th,.ehb-rep td{padding:6px 10px;text-align:left;' .
             'border-bottom:1px solid #e8edf3;vertical-align:top}.ehb-rep thead th{background:#f2f5f9;font-size:13px}' .
             '.ehb-rep-kv th{width:42%;font-weight:600;color:#475569}.ehb-rep-bar{display:block;height:12px;border-radius:6px;' .
-            'background:#ff5a5f;min-width:2px}.ehb-rep-bars th{width:80px;font-weight:500}.ehb-rep-bars td:nth-child(2){width:70%}' .
+            'background:#ff5a5f;min-width:2px}' .
+            '.ehb-rep-bars th{width:80px;font-weight:500}.ehb-rep-bars td:nth-child(2){width:70%}' .
             '.ehb-rep-verdict{padding:14px 18px;border-radius:10px;border-left:6px solid #94a3b8;background:#f2f5f9}' .
             '.ehb-rep-smooth{border-color:#22a06b;background:#e9f7f0}.ehb-rep-minor{border-color:#d6a100;background:#fff7dd}' .
-            '.ehb-rep-disrupted{border-color:#e8590c;background:#ffeddf}.ehb-rep-compromised{border-color:#d92d20;background:#fde8e6}' .
+            '.ehb-rep-disrupted{border-color:#e8590c;background:#ffeddf}' .
+            '.ehb-rep-compromised{border-color:#d92d20;background:#fde8e6}' .
             '@media print{.ehb-rep{max-width:none}}';
     }
 }

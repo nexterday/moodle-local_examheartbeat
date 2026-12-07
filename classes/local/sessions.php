@@ -99,9 +99,60 @@ class sessions {
         }
         $session = self::get((int) $attempt->id);
         if ($id && $session) {
-            events::log((int) $attempt->quiz, (int) $session->id, (int) $attempt->userid, 'started', logic::SEV_INFO, '', $ip, 0, $now);
+            events::log(
+                (int) $attempt->quiz,
+                (int) $session->id,
+                (int) $attempt->userid,
+                'started',
+                logic::SEV_INFO,
+                '',
+                $ip,
+                0,
+                $now
+            );
         }
         return $session;
+    }
+
+    /**
+     * Records what the separate screen sharing window reports: the sharing state and its screen events only.
+     *
+     * The quiz pages report everything else, so this never touches pages, answers, focus or the device.
+     *
+     * @param \stdClass $s Session.
+     * @param int $screenstate 0 none, 1 declined, 2 sharing, 3 stopped, 4 partial.
+     * @param array $reported Events from the sharing window.
+     * @param int $now Current time.
+     * @return \stdClass The updated session.
+     */
+    public static function apply_screen(\stdClass $s, int $screenstate, array $reported, int $now): \stdClass {
+        global $DB;
+        $cfg = config_manager::get((int) $s->quizid);
+        $pending = [];
+        foreach (array_slice($reported, 0, 25) as $event) {
+            $type = (string) $event['type'];
+            if (strpos($type, 'screenshare_') !== 0 || !in_array($type, logic::CLIENT_EVENTS, true)) {
+                continue;
+            }
+            $pending[] = [
+                'type' => $type,
+                'detail' => \core_text::substr(clean_param((string) ($event['detail'] ?? ''), PARAM_TEXT), 0, 200),
+                'time' => $now - logic::clamp($event['offset'] ?? 0, 0, 3600),
+            ];
+        }
+        $screenstate = logic::clamp($screenstate, 0, 4);
+        if ($screenstate !== (int) $s->screenstate) {
+            $DB->set_field('local_examheartbeat_session', 'screenstate', $screenstate, ['id' => $s->id]);
+        }
+        foreach ($pending as $item) {
+            events::log((int) $s->quizid, (int) $s->id, (int) $s->userid, $item['type'], logic::event_severity($item['type']),
+                $item['detail'], getremoteaddr(''), 0, $item['time']);
+        }
+        $fresh = $DB->get_record('local_examheartbeat_session', ['id' => $s->id], '*', MUST_EXIST);
+        if ($pending) {
+            rules::after_beat($fresh, $cfg, $pending, $now);
+        }
+        return $fresh;
     }
 
     /**
@@ -282,7 +333,17 @@ class sessions {
             'timefinished' => $now,
             'timemodified' => $now,
         ]);
-        events::log((int) $session->quizid, (int) $session->id, (int) $session->userid, $type, logic::SEV_INFO, '', '', $actorid, $now);
+        events::log(
+            (int) $session->quizid,
+            (int) $session->id,
+            (int) $session->userid,
+            $type,
+            logic::SEV_INFO,
+            '',
+            '',
+            $actorid,
+            $now
+        );
         alerts::resolve_types((int) $session->id, alerts::SELF_CLEARING);
         return self::get($attemptid);
     }

@@ -91,7 +91,8 @@ final class logic_test extends \basic_testcase {
      * Safe Exam Browser is recognised in both user agent styles and not guessed.
      */
     public function test_seb_detection(): void {
-        $seb = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 SEB/3.5.0';
+        $seb = 'Mozilla/5.0 (Windows NT 10.0; Win64;' .
+            ' x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 SEB/3.5.0';
         $this->assertTrue(logic::is_seb($seb));
         $this->assertSame('3.5.0', logic::seb_version($seb));
         $this->assertSame('3.1.2', logic::seb_version('Mozilla/5.0 (iPad; CPU OS 16_0) SEB_iOS/3.1.2'));

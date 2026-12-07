@@ -45,10 +45,24 @@ final class config_manager_test extends \advanced_testcase {
         $this->resetAfterTest();
         $before = config_manager::get(42);
         $this->assertSame(config_manager::DEFAULTS['interval'], $before['interval']);
-        $saved = config_manager::save(42, ['interval' => 30, 'batterylow' => 35]);
+        $saved = config_manager::save(42, ['interval' => 30, 'batterylow' => 35], true);
         $this->assertSame(30, $saved['interval']);
         $again = config_manager::get(42);
         $this->assertSame(35, $again['batterylow']);
         $this->assertSame($before['lagms'], $again['lagms'], 'Untouched settings keep their value.');
+    }
+
+    /**
+     * A teacher's save keeps only the teacher's settings, and site defaults still reach the quiz.
+     */
+    public function test_teacher_save(): void {
+        $this->resetAfterTest();
+        $saved = config_manager::save(43, ['screenmode' => 2, 'interval' => 99]);
+        $this->assertSame(2, $saved['screenmode']);
+        $this->assertSame(config_manager::DEFAULTS['interval'], $saved['interval'], 'Teachers cannot change the interval.');
+        $this->assertSame(['screenmode'], array_keys(config_manager::stored(43)));
+        set_config('def_lostsecs', 200, 'local_examheartbeat');
+        config_manager::reset();
+        $this->assertSame(200, config_manager::get(43)['lostsecs'], 'A new site default reaches a saved quiz.');
     }
 }

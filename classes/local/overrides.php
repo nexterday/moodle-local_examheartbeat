@@ -50,7 +50,14 @@ class overrides {
      * @param int $by The proctor.
      * @param int|null $now Current time.
      */
-    public static function extend_time(\stdClass $quiz, \stdClass $cm, \stdClass $session, int $seconds, int $by, ?int $now = null): void {
+    public static function extend_time(
+        \stdClass $quiz,
+        \stdClass $cm,
+        \stdClass $session,
+        int $seconds,
+        int $by,
+        ?int $now = null
+    ): void {
         global $DB;
         $now = $now ?? time();
         $seconds = logic::clamp($seconds, 60, 86400);
@@ -69,7 +76,17 @@ class overrides {
             throw new \moodle_exception('nolimittoextend', 'local_examheartbeat');
         }
         self::save_override($quiz, $cm, $existing ? (int) $existing->id : 0, $data);
-        events::log((int) $quiz->id, (int) $session->id, (int) $session->userid, 'timer_extended', logic::SEV_INFO, (string) $seconds, '', $by, $now);
+        events::log(
+            (int) $quiz->id,
+            (int) $session->id,
+            (int) $session->userid,
+            'timer_extended',
+            logic::SEV_INFO,
+            (string) $seconds,
+            '',
+            $by,
+            $now
+        );
     }
 
     /**
@@ -118,7 +135,17 @@ class overrides {
         self::open_attempt($session);
         $attemptobj = \mod_quiz\quiz_attempt::create((int) $session->attemptid);
         $attemptobj->process_finish($now, false);
-        events::log((int) $session->quizid, (int) $session->id, (int) $session->userid, 'forcesubmit', logic::SEV_WARNING, '', '', $by, $now);
+        events::log(
+            (int) $session->quizid,
+            (int) $session->id,
+            (int) $session->userid,
+            'forcesubmit',
+            logic::SEV_WARNING,
+            '',
+            '',
+            $by,
+            $now
+        );
         sessions::finish((int) $session->attemptid, 'submitted', $now, $by);
     }
 
@@ -147,7 +174,14 @@ class overrides {
      * @param int $by The proctor.
      * @param int|null $now Current time.
      */
-    public static function set_role(\context_module $context, \stdClass $session, int $roleid, bool $grant, int $by, ?int $now = null): void {
+    public static function set_role(
+        \context_module $context,
+        \stdClass $session,
+        int $roleid,
+        bool $grant,
+        int $by,
+        ?int $now = null
+    ): void {
         $roles = self::grantable_roles($context);
         if (!isset($roles[$roleid])) {
             throw new \moodle_exception('rolenotallowed', 'local_examheartbeat');

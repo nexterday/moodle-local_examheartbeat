@@ -11,6 +11,7 @@
 ![Bootstrap](https://img.shields.io/badge/Bootstrap-5-7952b3?logo=bootstrap&logoColor=white)
 ![License](https://img.shields.io/badge/license-GPL%20v3%2B-blue)
 ![Maturity](https://img.shields.io/badge/maturity-beta-orange)
+![Version](https://img.shields.io/badge/version-1.4.0-informational)
 ![AMD](https://img.shields.io/badge/AMD-prebuilt-success)
 ![Author](https://img.shields.io/badge/by-Nexterday-ff5a5f)
 
@@ -46,16 +47,20 @@ An exam goes wrong in quiet ways. A wifi access point restarts and a whole row o
 - 🔒 **Lock a screen** or **block a learner from continuing**, with an on screen explanation, and optionally end the attempt on the server.
 - 🎛️ **A one stop shop**: extend time, create overrides, grant roles, end attempts, jump to results, all from the learner drawer.
 - 🛡️ **Safe Exam Browser and bring your own device aware**: SEB use, platform, form factor, battery, connection quality, freezes and restarts.
-- 🖥️ **Optional, consent based screen sharing** with screenshots, and a **camera liveness check** that never sends a picture.
+- 🖥️ **Optional, consent based screen sharing** with screenshots at a set interval, a **live view** of a shared screen that is never recorded, and a **camera liveness check** that never sends a picture.
+- 🧾 **After the exam**: a learner list, every screenshot with ZIP download, and a full report per learner, for as long as you keep the data.
+- 📢 **Learners know before they start**: a notice above the start button says exactly what is monitored, how often screenshots are taken, who sees them and how long they are kept.
 - 📋 **An incident log** that records what, when and where, who owns it, whether it was escalated, addressed or a show stopper, with a full audit trail.
 - 📊 **An exam report with a verdict**: outages, unanswered questions, overshoots, exceptions, plus real psychometrics (mean, median, SD, skewness, kurtosis, confidence interval, Cronbach alpha, standard error of measurement, item facility and discrimination).
 - 🔗 **Share it with people outside Moodle** by email or by an expiring, revocable, anonymised read only link.
-- ⌨️ **Built for speed**: command palette (Ctrl+K), keyboard shortcuts, five themes (Dusk, Night, Day, Minimal, match-my-device) with six accent colours, privacy blur, full screen wall mode.
+- ⌨️ **Built for speed**: command palette (Ctrl+K), keyboard shortcuts, five themes (Day by default, Dusk, Night, Minimal, match-my-device) with six accent colours, privacy blur, full screen wall mode.
 - 📦 **Ready to install**: AMD modules are prebuilt, so there is no grunt step.
 
 ---
 
 ## A tour
+
+The pictures below are mockups made from the plugin's own code with invented learners and data.
 
 ### The live wall
 
@@ -77,7 +82,43 @@ How many learners are in Safe Exam Browser, how many are on their own device, wh
 
 ![Drawer](docs/images/drawer.png)
 
-Overview, timeline, screens, controls and incidents in one place for one learner. Everything a proctor needs without leaving the page.
+Overview, timeline, screens, controls and incidents in one place for one learner. Everything a proctor needs without leaving the page. The drawer takes nearly half the window (about 660px on a 14 inch laptop, 860px on a full HD screen, never under 400px, the full width on a phone), so every button and option stays in view.
+
+### Screen sharing, live video and the screenshot timeline
+
+Moodle loads a new page for every quiz page, and a browser ends screen sharing when its page closes. So sharing runs in a small **separate screen sharing window** that stays open for the whole attempt: the learner shares once, then moves freely between quiz pages. The quiz pages see that the window is sharing and do not ask again. The badge shows **Screen shared** with a **Stop sharing** button; the window closes by itself when the attempt ends.
+
+| The screen sharing window | The badge while sharing |
+|---|---|
+| ![Sharing window](docs/images/student-window.png) | ![Sharing badge](docs/images/student-sharing.png) |
+
+Three separate settings per quiz (quiz settings, *Exam Heartbeat*, or dashboard, **Settings**):
+
+| Setting | What it does |
+|---|---|
+| **Ask learners to share their screen** | Off, optional, required or enforced. Off means nobody is asked at the start, but you can still ask one learner. |
+| **Screenshots (screen capture)** | Saves a screenshot of the shared screen every few seconds (10 by default, 5 at the shortest) into the learner's record. |
+| **Live screen sharing (video)** | Lets you watch the shared screen as live video, like a screen share in a video call. Never recorded. |
+
+![Screenshot timeline](docs/images/drawer-screens.png)
+
+In the learner drawer, **Screens** shows whether the learner is sharing, an **Ask to share screen** button, **Watch live**, and the **screenshot timeline**: slide through every screenshot of the attempt, step, or press play. Select several learners on the wall to ask them all at once.
+
+![Live view](docs/images/drawer-live.png)
+
+**Watch live** connects the learner's browser straight to yours (WebRTC), so the video does not pass through Moodle. Until the video runs, or when a network blocks it, you see a picture every two seconds instead. Nothing of the live view is recorded, and the learner sees a sign while you watch. Across strict firewalls, add a TURN server under *Live video connection servers* in the site settings.
+
+| A proctor asks to share the screen | What the learner sees during live view |
+|---|---|
+| ![Share request](docs/images/student-asked.png) | ![Live sign](docs/images/student-live.png) |
+
+The learner can also start sharing at any time with **Share my screen** in the small badge, and stop with **Stop sharing**. If the browser blocks the window, sharing runs in the quiz page instead (and then has to be confirmed again on each page).
+
+### Before the exam: the learner is told
+
+![Notice on the quiz page](docs/images/start-notice.png)
+
+Above the **Attempt quiz** button learners read what is monitored, whether their screen is shared, how often screenshots are taken, that proctors may watch live, who sees the pictures and when they are deleted, plus tips for Safari and Mac. The screen sharing request during the attempt repeats the interval and the retention.
 
 ### Push messages
 
@@ -91,6 +132,10 @@ Templates for the common cases ("Time check", "Stay on the exam", "Technical iss
 |---|---|---|
 | ![Message](docs/images/student-modal.png) | ![Help](docs/images/student-help.png) | ![Blocked](docs/images/student-blocked.png) |
 
+![Information and critical messages](docs/images/student-messages.png)
+
+Messages use light colours with a strong band in the level colour: blue for information, amber for a warning, red for critical. The small "Exam monitoring is on" badge with **Need help?** stays dark so learners always find it.
+
 ### The incident log
 
 ![Incidents](docs/images/incidents.png)
@@ -103,13 +148,23 @@ Each incident has a category (technical, network, power, Safe Exam Browser, came
 
 A real sample is in [`docs/images/sample-report.md`](docs/images/sample-report.md). It ends with a plain language verdict (smooth, minor issues, disrupted, compromised) and the reasons behind it.
 
+### After the exam: learners, screenshots and a report per learner
+
+![Learners and screenshots](docs/images/learners.png)
+
+**Learners and screenshots** lists every monitored attempt, finished ones included, with time used, grade, risk, alerts, incidents, screenshots and device. It is linked from the dashboard toolbar and the staff button on the quiz page, and works for as long as the data is kept.
+
+| All screenshots of one learner, with ZIP download | The learner report, downloadable as one HTML file |
+|---|---|
+| ![Gallery](docs/images/gallery.png) | ![Learner report](docs/images/learner-report.png) |
+
+Screenshots are kept for 90 days by default (*Keep screenshots for* in the site settings, 0 keeps them). The pages show the date the oldest screenshots will be deleted, as a warning in the last 14 days. Every download is written to the learner's timeline.
+
 ### Themes and accent colours
 
-Pick **Appearance** (palette icon, or press `A`) to switch between a soft Dusk default, the darkest Night, a bright Day, a flat Minimal theme, or match your device. Press `T` to cycle. Choices are remembered per browser.
+The dashboard opens in the bright **Day** theme. Pick **Appearance** (palette icon, or press `A`) for the soft Dusk, the darkest Night, a flat Minimal theme, or to match your device. Press `T` to cycle. Choices are remembered per browser.
 
-### Light theme
-
-![Light](docs/images/light.png)
+![Dusk theme](docs/images/dusk.png)
 
 ---
 
@@ -216,7 +271,8 @@ If you uninstall the report plugin later, no exam data is affected. If you remov
 | Where | What they see | When |
 |---|---|---|
 | Quiz **Results** menu (with `quiz_examheartbeat`) | Exam Heartbeat | Opens the live dashboard while learners sit, the report once everyone has finished |
-| Quiz page, bottom right | A red "Live dashboard (23 sitting)" button, plus "Exam report" | During and after the exam, for staff only |
+| Quiz page, bottom right | A red "Live dashboard (23 sitting)" button, plus "Exam report" and "Learners and screenshots" | During and after the exam, for staff only |
+| Dashboard toolbar | Learners and screenshots | Always, for staff who may see reports or screenshots |
 | Quiz settings menu | Open the exam dashboard | Always |
 | Course menu, under More | Exam operations center | Always |
 | A Moodle message | "Exam ended: Anatomy final. The report is ready." with a link | Sent once to proctors when the last learner has finished and the quiz has closed |
@@ -257,15 +313,30 @@ Keyboard: `1-4` views, `/` search, `B` message, `N` incident, `R` report, `P` hi
 
 ## For teachers: setting up a quiz
 
-Open the dashboard and choose **Settings**. Heartbeat interval, inactive, lost and stuck thresholds, tab switch and paste limits, address change checking, screen sharing mode (off, optional, required, enforced), screenshot interval, camera check, low time warning, battery, connection, freeze limits and the Safe Exam Browser check. Site defaults apply to every quiz until you change one.
+Monitoring is **on by default** for every quiz. Each quiz has an **Exam Heartbeat** section in its settings (and the same choices under **Settings** in the dashboard):
+
+| Option | Choices |
+|---|---|
+| Monitoring | on or off for this quiz |
+| Ask learners to share their screen | off, optional, required, enforced |
+| Screenshots (screen capture) | on or off |
+| Live screen sharing (video) | on or off |
+| Camera check | off, optional, required |
+| Address change check | off, any change, different network |
+| Safe Exam Browser check | on or off |
+| Notify teachers | on or off |
+
+How often browsers report, the screenshot interval and the alert thresholds (inactive, lost, stuck, tab switches, copy and paste, low time, battery, connection, freezes) are set by the **site administrator** under *Site administration, Plugins, Local plugins, Exam Heartbeat*, because they cost server time. A quiz keeps only the teacher's choices, so a new site default reaches every quiz.
 
 ---
 
 ## Settings reference
 
+Teacher settings are marked (T); everything else is set by the site administrator.
+
 | Setting | Default | Meaning |
 |---|---|---|
-| Monitoring | on | Switch the heartbeat on or off for the quiz |
+| Monitoring (T) | on | Switch the heartbeat on or off for the quiz |
 | Heartbeat interval | 15 s | How often a browser reports |
 | Inactive after | 120 s | No input for this long |
 | Lost after | 60 s | No heartbeat for this long |
@@ -273,17 +344,19 @@ Open the dashboard and choose **Settings**. Heartbeat interval, inactive, lost a
 | Tab switches | 3 | Alert limit, double is critical |
 | Focus losses | 6 | Alert limit |
 | Copy and paste | 3 | Alert limit |
-| Address change | any change | Off, any change, or different network |
-| Screen sharing | off | Off, optional, required, enforced |
-| Screenshot interval | 60 s | Zero means only on request |
-| Camera check | off | Off, optional, required |
+| Address change (T) | any change | Off, any change, or different network |
+| Ask learners to share their screen (T) | off | Off, optional, required, enforced; proctors can always ask one learner |
+| Screenshots (screen capture) (T) | on | Saved while a screen is shared |
+| Screenshot interval | 10 s | 5 s at the shortest; zero means only on request |
+| Live screen sharing (video) (T) | on | Proctors may watch a shared screen as live video; never recorded |
+| Camera check (T) | off | Off, optional, required |
 | Low time | 300 s | Flag learners with this little left |
 | Fast finish | 15 % | Info alert below this share of the time |
-| Notify teachers | off | Message about critical alerts when nobody watches |
+| Notify teachers (T) | off | Message about critical alerts when nobody watches |
 | Low battery | 20 % | Half of it is critical |
 | Slow connection | 2000 ms | Twice is critical |
 | Browser freeze | 8000 ms | Event loop lag |
-| Safe Exam Browser check | on | Critical when required and missing |
+| Safe Exam Browser check (T) | on | Critical when required and missing |
 
 ---
 
@@ -314,21 +387,25 @@ More in [docs/FEATURES.md](docs/FEATURES.md), [docs/REPORTS.md](docs/REPORTS.md)
 
 **Does it replace Safe Exam Browser or a proctoring service?** No. It tells you what is happening. Enforcement stays with Moodle's SEB access rule, and camera proctoring with whatever you use. The camera check here only confirms a camera is on.
 
-**Does screen sharing work on every device?** No. Phones and many tablets cannot share a screen. The learner sees a clear message and you see the state.
+**Does screen sharing work on every device?** No. Phones and tablets cannot share a screen, and the page must be on HTTPS. The learner sees a clear message and you see "Declined screen sharing (unsupported)". On a Mac, the browser must be allowed under System Settings, Privacy & Security, Screen & System Audio Recording.
+
+**Is live view a real video?** Yes. The learner's browser sends the shared screen as a video stream straight to the proctor's browser (WebRTC, up to about 10 frames a second); Moodle only passes the connection details. It usually starts within a few seconds, at most one heartbeat (about 15 seconds). When a firewall blocks the direct connection and no TURN server is set, you see a picture every two seconds instead. Each proctor watches one learner at a time.
+
+**Why do I see no screenshots?** Screen sharing is off for new quizzes. Turn on *Ask learners to share their screen* in the dashboard settings, or press **Ask to share screen** for one learner. Screenshots are only taken while the learner shares, and only on a computer, over HTTPS.
 
 **Battery and network data on iPhones and Safari?** Those browsers do not offer some of the browser APIs. The dashboard shows unknown instead of guessing.
 
 **Is it GDPR friendly?** It declares its data, exports and erases it, has retention settings, makes screen sharing a choice and blurs names on request. Your legal basis and notices are still your responsibility.
 
-**Will grunt complain about the build?** The files in `amd/build` were produced with esbuild and a small AMD wrapper, not with Moodle's grunt. Running `grunt amd` will rebuild them in Moodle's own style. Nothing needs to be done for the plugin to work.
+**How is the JavaScript built?** The plugin works as shipped. For development, `node dev/build_amd.js` rebuilds `amd/build` quickly with esbuild. Before a release, run `grunt amd` from your Moodle folder so the build matches Moodle's own (the `moodle-plugin-ci grunt` check compares them).
 
 ---
 
-## Quality and testing
+## Status
 
-This is a hobby project, not thoroughly tested, and still has a lot of features and tunings to be done, hence, please use at **your own risk**. 
+Exam Heartbeat is a work in progress: features and tuning are still being added. Use it at **your own risk**, and try it with a practice quiz before your first live exam. Changes are listed in [CHANGES.md](CHANGES.md).
 
-Please test on a staging site with a real quiz before the first live exam. See [CHANGES.md](CHANGES.md).
+The code follows the Moodle coding style and ships with PHPUnit and Behat tests and a `moodle-plugin-ci` workflow (`.github/workflows/ci.yml`).
 
 ---
 

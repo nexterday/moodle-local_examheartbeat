@@ -86,10 +86,16 @@ $quizid = (int) $quiz->id;
 switch ($type) {
     case 'events':
         $writer->add_data(['time', 'learner', 'type', 'severity', 'detail', 'by', 'ip']);
-        $rows = $DB->get_recordset_select('local_examheartbeat_event', 'quizid = :q' . $restrict, ['q' => $quizid] + $rparams, 'id ASC');
+        $rows = $DB->get_recordset_select(
+            'local_examheartbeat_event',
+            'quizid = :q' . $restrict,
+            ['q' => $quizid] + $rparams,
+            'id ASC'
+        );
         $names = [];
         foreach ($rows as $row) {
-            $names[(int) $row->userid] = $names[(int) $row->userid] ?? (access::names([(int) $row->userid])[(int) $row->userid] ?? '');
+            $names[(int) $row->userid] = $names[(int) $row->userid]
+                ?? (access::names([(int) $row->userid])[(int) $row->userid] ?? '');
             $writer->add_data([
                 $stamp($row->timecreated), $anon ? $row->userid : $safe($names[(int) $row->userid]), $row->type, $row->severity,
                 $safe($row->detail), $row->actorid ?: '', $anon ? '' : $row->ip,
@@ -100,11 +106,18 @@ switch ($type) {
     case 'alerts':
         require_capability('local/examheartbeat:view', $context);
         $writer->add_data(['created', 'learner', 'type', 'severity', 'status', 'count', 'note']);
-        $rows = $DB->get_records_select('local_examheartbeat_alert', 'quizid = :q' . $restrict, ['q' => $quizid] + $rparams, 'id ASC');
+        $rows = $DB->get_records_select(
+            'local_examheartbeat_alert',
+            'quizid = :q' . $restrict,
+            ['q' => $quizid] + $rparams,
+            'id ASC'
+        );
         $names = access::names(array_column($rows, 'userid'));
         foreach ($rows as $row) {
             $writer->add_data([
-                $stamp($row->timecreated), $anon ? $row->userid : $safe($names[(int) $row->userid] ?? ''), $row->type, $row->severity,
+                $stamp($row->timecreated), $anon
+                    ? $row->userid
+                    : $safe($names[(int) $row->userid] ?? ''), $row->type, $row->severity,
                 $row->status, $row->cnt, $safe($row->note),
             ]);
         }
@@ -129,11 +142,18 @@ switch ($type) {
             'seb version', 'own device', 'battery', 'latency ms', 'tab switches', 'focus losses', 'copies', 'pastes', 'ip changes',
             'reloads', 'restarts', 'stalls',
         ]);
-        $rows = $DB->get_records_select('local_examheartbeat_session', 'quizid = :q' . $restrict, ['q' => $quizid] + $rparams, 'timestart ASC');
+        $rows = $DB->get_records_select(
+            'local_examheartbeat_session',
+            'quizid = :q' . $restrict,
+            ['q' => $quizid] + $rparams,
+            'timestart ASC'
+        );
         $names = access::names(array_column($rows, 'userid'));
         foreach ($rows as $row) {
             $writer->add_data([
-                $anon ? $row->userid : $safe($names[(int) $row->userid] ?? ''), $row->attemptid, $row->status, $stamp($row->timestart),
+                $anon
+                    ? $row->userid
+                    : $safe($names[(int) $row->userid] ?? ''), $row->attemptid, $row->status, $stamp($row->timestart),
                 $stamp($row->lastbeat), $row->answered, $row->totalq, $row->risk, $anon ? '' : $row->lastip,
                 logic::ua_label((string) $row->useragent), $row->seb, $row->sebver, $row->byod, $row->battery, $row->latency,
                 $row->tabswitches, $row->focuslosses, $row->copies, $row->pastes, $row->ipchanges, $row->reloads,

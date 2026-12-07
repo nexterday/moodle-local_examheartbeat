@@ -54,5 +54,7 @@ class evaluate_task extends \core\task\scheduled_task {
             rules::notify_teachers((int) $quizid, $now);
         }
         rules::notify_ended($now);
+        // Live frames nobody watches any more.
+        \local_examheartbeat\local\live::purge($now);
     }
 }

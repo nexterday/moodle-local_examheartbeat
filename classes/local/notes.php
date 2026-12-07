@@ -39,7 +39,8 @@ class notes {
 
     /** @var string[] Kinds of incident. Each needs the string cat_<name>. */
     public const CATEGORIES = [
-        'technical', 'connectivity', 'power', 'seb', 'camera', 'device', 'identity', 'behaviour', 'accessibility', 'content', 'environment', 'other',
+        'technical', 'connectivity', 'power', 'seb', 'camera', 'device', 'identity', 'behaviour', 'accessibility', 'content',
+        'environment', 'other',
     ];
 
     /**
@@ -150,7 +151,17 @@ class notes {
         ]));
         self::audit($id, $by, 'created', $clean['summary'], $now);
         if ($session) {
-            events::log($quizid, (int) $session->id, (int) $session->userid, 'note_added', $clean['severity'], $clean['summary'], '', $by, $now);
+            events::log(
+                $quizid,
+                (int) $session->id,
+                (int) $session->userid,
+                'note_added',
+                $clean['severity'],
+                $clean['summary'],
+                '',
+                $by,
+                $now
+            );
         }
         if ($clean['alertid']) {
             try {

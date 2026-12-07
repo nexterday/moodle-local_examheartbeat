@@ -21,7 +21,7 @@ A complete tour of Exam Heartbeat. For the short version see the [README](../REA
 Opened by clicking a tile, a table row, a lane or an alert.
 - *Overview*: progress, risk, time left, open alerts, connection, device, behaviour counters.
 - *Timeline*: every event with time, icon and detail.
-- *Screens*: shared screenshots, if you may view them.
+- *Screens*: whether the learner is sharing, **Ask to share screen**, **Watch live** (live video of the shared screen, with a picture every two seconds as a fallback), **Ask for a screenshot**, and the screenshot timeline with a slider, step and play, if you may view screens.
 - *Controls*: message, lock, block, extend time, overrides, roles, end attempt, ask for a screenshot, links to results and Moodle overrides.
 - *Incidents*: everything logged about this learner.
 
@@ -50,7 +50,15 @@ Extend time for one learner, create or change a quiz override, grant or remove a
 
 ## 7. Screen sharing and camera
 
-Screen sharing modes: off, optional, required, enforced. The learner is asked, every time. Screenshots are scaled and compressed, rate limited and stored in Moodle's file store. Camera check confirms a camera is on and stays on, and sends no images.
+Three separate settings:
+
+Sharing runs in a small separate window that stays open for the whole attempt, because a browser ends screen sharing whenever a page closes and Moodle loads a new page for every quiz page. The learner shares once; quiz pages see the window sharing and do not ask again; **Stop sharing** in the badge or the window ends it; the window closes when the attempt ends. Screenshots in that window keep their pace even when it sits behind the exam.
+
+- **Ask learners to share their screen**: off, optional, required, enforced. The learner is asked, every time. With off, a proctor can still ask one learner or a selection from the dashboard. Learners can start sharing themselves with **Share my screen** in their badge.
+- **Screenshots (screen capture)**: while a screen is shared, a screenshot is saved every 10 seconds by default (5 at the shortest), scaled to 1280px and compressed, into Moodle's file store and the learner's record. Proctors browse them as a timeline in the drawer, on the screenshot page and in the learner report, and can download them as a ZIP.
+- **Live screen sharing (video)**: a proctor watches the shared screen as live video, sent from the learner's browser straight to the proctor's (WebRTC). Not recorded; the learner sees a sign while someone watches. A picture every two seconds stands in until the video runs or where a network blocks it. Set STUN or TURN servers under *Live video connection servers*.
+
+Camera check confirms a camera is on and stays on, and sends no images.
 
 ## 8. Incident log
 
@@ -69,3 +77,7 @@ Site settings for defaults, lab networks, retention and which roles proctors can
 See the table in the [README](../README.md#where-proctors-find-it). The companion `quiz_examheartbeat` plugin adds the Results menu entry. The end of exam message is sent by the same per minute task that evaluates rules, once per quiz, when every attempt is finished and the quiz has closed (or, for quizzes without a closing time, nobody has been heard from for 15 minutes).
 
 **Without the companion plugin:** everything above still works except the Results menu entry. Use the quiz page button, the quiz settings menu, the course menu or the direct links listed in the README under *Two plugins, one product*.
+
+## Who sets what
+
+Teachers choose per quiz, in the quiz settings (*Exam Heartbeat* section) or the dashboard: monitoring on or off (on by default), asking to share the screen, screenshots, live video, camera check, address change check, Safe Exam Browser check and teacher notifications. Site administrators set how often browsers report, the screenshot interval and every alert threshold, and may also change those per quiz from the dashboard.

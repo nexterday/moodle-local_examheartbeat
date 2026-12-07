@@ -31,7 +31,13 @@ final class notes_test extends \advanced_testcase {
      * Unknown categories fall back to other, and numbers are kept in range.
      */
     public function test_clean(): void {
-        $clean = notes::clean(['summary' => '  Wifi dropped  ', 'category' => 'nonsense', 'severity' => 9, 'status' => 7, 'showstopper' => 1]);
+        $clean = notes::clean([
+            'summary' => '  Wifi dropped  ',
+            'category' => 'nonsense',
+            'severity' => 9,
+            'status' => 7,
+            'showstopper' => 1,
+        ]);
         $this->assertSame('Wifi dropped', $clean['summary']);
         $this->assertSame('other', $clean['category']);
         $this->assertSame(3, $clean['severity']);
