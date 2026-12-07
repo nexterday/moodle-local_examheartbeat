@@ -23,6 +23,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_examheartbeat\local\commands;
 use local_examheartbeat\local\config_manager;
+use local_examheartbeat\local\live;
 use local_examheartbeat\local\sessions;
 
 /**
@@ -52,6 +53,12 @@ class beat extends external_api {
                 'idle' => new external_value(PARAM_INT, 'Seconds without input', VALUE_DEFAULT, 0),
                 'fullscreen' => new external_value(PARAM_INT, 'Fullscreen', VALUE_DEFAULT, 0),
                 'screenstate' => new external_value(PARAM_INT, 'Screen share state', VALUE_DEFAULT, 0),
+                'remote' => new external_value(
+                    PARAM_INT,
+                    'The screen is shared from the separate sharing window',
+                    VALUE_DEFAULT,
+                    0
+                ),
                 'battery' => new external_value(PARAM_INT, 'Battery percent, -1 unknown', VALUE_DEFAULT, -1),
                 'charging' => new external_value(PARAM_INT, 'Plugged in, -1 unknown', VALUE_DEFAULT, -1),
                 'net' => new external_value(PARAM_ALPHANUMEXT, 'Effective connection type', VALUE_DEFAULT, ''),
@@ -90,18 +97,25 @@ class beat extends external_api {
         $now = time();
         $cfg = config_manager::get((int) $attempt->quiz);
         if (!$cfg['enabled'] || $attempt->state !== 'inprogress') {
-            return ['ok' => false, 'now' => $now, 'locked' => false, 'blocked' => false, 'lockmessage' => '', 'commands' => '[]'];
+            return ['ok' => false, 'now' => $now, 'locked' => false, 'blocked' => false, 'lockmessage' => '', 'commands' => '[]',
+                'live' => false, 'screenrequest' => false, 'rtcgen' => 0];
         }
         $session = sessions::ensure($attempt, $now);
         $session = sessions::apply_beat($session, $params['metrics'], $params['events'], $params['clientid'], $now);
         $lock = commands::lock_state((int) $attempt->quiz, (int) $USER->id);
+        $rtc = live::watched($session, $cfg, $now) ? live::rtc($session) : null;
         return [
             'ok' => true,
             'now' => $now,
             'locked' => $lock['locked'],
             'blocked' => $lock['blocked'],
             'lockmessage' => $lock['message'],
-            'commands' => json_encode(commands::pull($session, $now)),
+            // Screenshots are taken by whichever window shares the screen.
+            'commands' => json_encode(commands::pull($session, $now, empty($params['metrics']['remote'])
+                ? ['message', 'snapshot', 'askscreen'] : ['message', 'askscreen'])),
+            'live' => live::watched($session, $cfg, $now),
+            'screenrequest' => (int) ($session->screenrequest ?? 0) > 0,
+            'rtcgen' => $rtc ? (int) $rtc->gen : 0,
         ];
     }
 
@@ -118,6 +132,19 @@ class beat extends external_api {
             'blocked' => new external_value(PARAM_BOOL, 'Learner may not continue'),
             'lockmessage' => new external_value(PARAM_TEXT, 'Lock screen text'),
             'commands' => new external_value(PARAM_RAW, 'JSON list of commands'),
+            'live' => new external_value(PARAM_BOOL, 'A proctor is watching the screen live', VALUE_DEFAULT, false),
+            'screenrequest' => new external_value(
+                PARAM_BOOL,
+                'A proctor asked this learner to share their screen',
+                VALUE_DEFAULT,
+                false
+            ),
+            'rtcgen' => new external_value(
+                PARAM_INT,
+                'Number of the live video connection a proctor asked for, 0 for none',
+                VALUE_DEFAULT,
+                0
+            ),
         ]);
     }
 }

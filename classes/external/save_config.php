@@ -59,7 +59,8 @@ class save_config extends external_api {
         if (!is_array($values)) {
             throw new \moodle_exception('invalidconfig', 'local_examheartbeat');
         }
-        $saved = config_manager::save((int) $quiz->id, $values);
+        // Teachers set their own options; how often browsers report and the thresholds stay with the site administrator.
+        $saved = config_manager::save((int) $quiz->id, $values, has_capability('moodle/site:config', \context_system::instance()));
         return ['config' => json_encode($saved)];
     }
 

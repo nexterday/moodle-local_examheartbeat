@@ -44,6 +44,12 @@ export const beat = (attemptid, clientid, metrics, events) => call('beat', {atte
 export const ackCommand = (commandid) => call('ack_command', {commandid});
 export const uploadScreenshot = (attemptid, image, reason, width, height) =>
     call('upload_screenshot', {attemptid, image, reason, width, height});
+export const uploadLiveFrame = (attemptid, image, width, height) =>
+    call('upload_live_frame', {attemptid, image, width, height});
+export const getLiveFrame = (cmid, userid) => call('get_live_frame', {cmid, userid});
+export const screenBeat = (attemptid, screenstate, events) => call('screen_beat', {attemptid, screenstate, events});
+export const rtcLearner = (attemptid, gen, offer = '') => call('rtc_learner', {attemptid, gen, offer});
+export const rtcViewer = (cmid, userid, step, answer = '') => call('rtc_viewer', {cmid, userid, step, answer});
 export const poll = (cmid, since) => call('poll', {cmid, since}).then(data);
 export const getSession = (cmid, userid) => call('get_session', {cmid, userid}).then(data);
 export const action = (cmid, name, userids, params = {}) =>

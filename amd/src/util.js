@@ -209,11 +209,23 @@ export const dom = (html) => {
  * @param {Function} update Brings an element up to date with its item.
  */
 export const reconcile = (container, items, key, create, update) => {
+    // One node per key: a second node with a key already seen is removed, and a repeated item is drawn once.
     const existing = new Map();
-    Array.from(container.children).forEach((child) => existing.set(child.dataset.key, child));
+    Array.from(container.children).forEach((child) => {
+        if (existing.has(child.dataset.key)) {
+            child.remove();
+        } else {
+            existing.set(child.dataset.key, child);
+        }
+    });
+    const drawn = new Set();
     let previous = null;
     items.forEach((item) => {
         const k = String(key(item));
+        if (drawn.has(k)) {
+            return;
+        }
+        drawn.add(k);
         let node = existing.get(k);
         if (node) {
             existing.delete(k);
@@ -310,7 +322,8 @@ export const modal = (host, options) => {
     (options.actions || []).forEach((action) => {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = `btn btn-sm ${action.primary ? 'btn-primary' : (action.danger ? 'btn-danger' : 'btn-outline-secondary')}`;
+        const look = action.primary ? 'btn-primary' : (action.danger ? 'btn-danger' : 'btn-outline-secondary');
+        button.className = `btn btn-sm ${look}`;
         button.textContent = action.label;
         button.addEventListener('click', async() => {
             const result = action.onClick ? await action.onClick(ctrl) : undefined;
@@ -353,7 +366,8 @@ export const modal = (host, options) => {
     });
     host.hidden = false;
     host.appendChild(wrap);
-    const target = wrap.querySelector('[autofocus], input, textarea, select') || wrap.querySelector('.ehb-modal-foot button, [data-close]');
+    const target = wrap.querySelector('[autofocus], input, textarea, select')
+        || wrap.querySelector('.ehb-modal-foot button, [data-close]');
     if (target) {
         target.focus();
     }

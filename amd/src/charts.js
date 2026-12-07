@@ -214,7 +214,8 @@ export const spark = (values, width = 80, height = 22) => {
     const step = values.length > 1 ? width / (values.length - 1) : width;
     const points = values.map((v, i) => `${(i * step).toFixed(1)},${(height - 2 - (v / max) * (height - 4)).toFixed(1)}`);
     return `<svg class="ehb-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">` +
-        `<polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" points="${points.join(' ')}"/></svg>`;
+        `<polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" points="${points.join(' ')}"/>
+            </svg>`;
 };
 
 /**
@@ -229,7 +230,9 @@ export const ring = (percent, size = 36) => {
     const c = 2 * Math.PI * r;
     const p = Math.max(0, Math.min(100, percent));
     return `<svg class="ehb-ring" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">` +
-        `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="3"/>` +
-        `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" ` +
+        `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".18"
+            stroke-width="3"/>` +
+        `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="currentColor" stroke-width="3"
+            stroke-linecap="round" ` +
         `stroke-dasharray="${((p / 100) * c).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
 };

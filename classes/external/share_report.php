@@ -72,7 +72,8 @@ class share_report extends external_api {
                 $result = share::email($quiz, $data, $addresses, (string) ($args['message'] ?? ''), $USER);
                 break;
             case 'create_link':
-                $row = share::create_link($quizid, (int) $USER->id, !isset($args['anonymise']) || !empty($args['anonymise']), (int) ($args['days'] ?? 14));
+                $row = share::create_link($quizid, (int) $USER->id, !isset($args['anonymise'])
+                        || !empty($args['anonymise']), (int) ($args['days'] ?? 14));
                 $result = ['url' => share::url($row->token)];
                 break;
             case 'revoke':

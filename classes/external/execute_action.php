@@ -41,6 +41,7 @@ class execute_action extends external_api {
         'lock' => 'local/examheartbeat:message',
         'unlock' => 'local/examheartbeat:message',
         'snapshot' => 'local/examheartbeat:viewscreens',
+        'askscreen' => 'local/examheartbeat:viewscreens',
         'block' => 'local/examheartbeat:override',
         'unblock' => 'local/examheartbeat:override',
         'extend_time' => 'local/examheartbeat:override',
@@ -102,10 +103,20 @@ class execute_action extends external_api {
                 break;
             case 'lock':
             case 'unlock':
-                $affected = commands::set_lock($quizid, $targets, $p['action'] === 'lock', (string) ($args['message'] ?? ''), $by, $now);
+                $affected = commands::set_lock(
+                    $quizid,
+                    $targets,
+                    $p['action'] === 'lock',
+                    (string) ($args['message'] ?? ''),
+                    $by,
+                    $now
+                );
                 break;
             case 'snapshot':
                 $affected = commands::request_snapshot($quizid, $targets, $by, $now);
+                break;
+            case 'askscreen':
+                $affected = commands::request_screen($quizid, $targets, $by, $now);
                 break;
             case 'block':
                 $affected = commands::block($quizid, $targets, (string) ($args['reason'] ?? ''), $by, $now);

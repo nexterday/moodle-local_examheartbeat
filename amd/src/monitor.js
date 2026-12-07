@@ -29,7 +29,14 @@ import {chime, notify, askPermission} from 'local_examheartbeat/sound';
 import * as Panels from 'local_examheartbeat/panels';
 
 const THEMES = ['dusk', 'dark', 'light', 'minimal', 'auto'];
-const ACCENT_COLOURS = {coral: '#ff5a5f', blue: '#3b82f6', teal: '#14b8a6', violet: '#8b5cf6', amber: '#f59e0b', graphite: '#64748b'};
+const ACCENT_COLOURS = {
+    coral: '#ff5a5f',
+    blue: '#3b82f6',
+    teal: '#14b8a6',
+    violet: '#8b5cf6',
+    amber: '#f59e0b',
+    graphite: '#64748b'
+};
 const ACCENTS = ['coral', 'blue', 'teal', 'violet', 'amber', 'graphite'];
 const STATUS_ORDER = {lost: 0, away: 1, idle: 2, active: 3, finished: 4};
 const ROUTINE = ['page', 'focus', 'tabvisible', 'online', 'message_delivered', 'snapshot_taken'];
@@ -69,7 +76,13 @@ export const init = (options) => {
         cfg: cfg.config, sessions: [], byUser: new Map(), alerts: [], events: [], kpis: {}, series: [], lastevent: 0, offset: 0,
         view: store.get('view', 'wall'), preset: 'live', search: '', sort: {key: 'attention', dir: 1}, selected: new Set(),
         feedPaused: false, seen: new Set(), first: true, sebRequired: false, notes: [], failures: 0, timer: null,
-        sound: store.get('sound', false), privacy: store.get('privacy', false), theme: store.get('theme', 'dusk'), accent: store.get('accent', 'coral'),
+        sound: store.get('sound', false), privacy: store.get(
+            'privacy',
+            false
+        ), theme: store.get('theme', 'light'), accent: store.get(
+            'accent',
+            'coral'
+        ),
         density: store.get('density', 'cozy'),
     };
 
@@ -77,7 +90,7 @@ export const init = (options) => {
 
     // Appearance: a theme and an accent colour, remembered per browser.
     if (!THEMES.includes(state.theme)) {
-        state.theme = 'dusk';
+        state.theme = 'light';
     }
     if (!ACCENTS.includes(state.accent)) {
         state.accent = 'coral';
@@ -93,7 +106,8 @@ export const init = (options) => {
     }
 
     const toast = (message, kind = 'ok') => {
-        const node = dom(`<div class="ehb-toast ehb-toast-${esc(kind)}" role="status"><i class="fa-solid ${kind === 'err' ? 'fa-circle-xmark' :
+        const node = dom(`<div class="ehb-toast ehb-toast-${esc(kind)}" role="status"><i
+            class="fa-solid ${kind === 'err' ? 'fa-circle-xmark' :
             (kind === 'warn' ? 'fa-triangle-exclamation' : 'fa-circle-check')}" aria-hidden="true"></i> <span></span></div>`);
         node.querySelector('span').textContent = message;
         regions.toasts.appendChild(node);
@@ -126,6 +140,40 @@ export const init = (options) => {
     });
 
     const drawerEl = q('drawer');
+
+    // The drawer, dialogs, toasts and command palette live in a layer at the end of the page, sized to the window,
+    // so nothing in the page layout around the dashboard can squeeze or hide them.
+    const portal = document.createElement('div');
+    portal.className = 'ehb ehb-portal';
+    [drawerEl, regions.modal, regions.toasts, regions.palette].forEach((el) => portal.appendChild(el));
+    const placePortal = () => {
+        const full = document.fullscreenElement;
+        const host = full && (full === root || full.contains(root)) ? full : document.body;
+        if (portal.parentNode !== host) {
+            host.appendChild(portal);
+        }
+    };
+    placePortal();
+    document.addEventListener('fullscreenchange', placePortal);
+    const mirror = () => {
+        ['theme', 'accent', 'density'].forEach((k) => {
+            if (root.dataset[k]) {
+                portal.dataset[k] = root.dataset[k];
+            }
+        });
+        portal.classList.toggle('is-private', root.classList.contains('is-private'));
+    };
+    new MutationObserver(mirror).observe(root, {attributes: true, attributeFilter: ['data-theme', 'data-accent', 'data-density',
+        'class']});
+    mirror();
+    // Nearly half the window: about 660px on a 14 inch laptop, 860px on a full HD screen, at most 1100px,
+    // never under 400px, and the full width on a phone.
+    const sizeDrawer = () => {
+        const w = window.innerWidth;
+        drawerEl.style.width = `${Math.round(Math.min(w, Math.max(400, Math.min(1100, w * 0.45))))}px`;
+    };
+    sizeDrawer();
+    window.addEventListener('resize', sizeDrawer);
     const ctx = {
         t, cfg, state, host: regions.modal, toast, confirm,
         now, sessions: () => state.sessions, sessionByUser: (id) => state.byUser.get(id),
@@ -181,7 +229,10 @@ export const init = (options) => {
         return true;
     };
     const sorters = {
-        attention: (a, b) => (b.maxsev - a.maxsev) || (STATUS_ORDER[a.status] - STATUS_ORDER[b.status]) || (b.risk - a.risk) || a.name.localeCompare(b.name),
+        attention: (a, b) => (b.maxsev - a.maxsev)
+            || (STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
+            || (b.risk - a.risk)
+            || a.name.localeCompare(b.name),
         name: (a, b) => a.name.localeCompare(b.name),
         status: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status],
         progress: (a, b) => a.progress - b.progress,
@@ -197,7 +248,8 @@ export const init = (options) => {
     const icons = (s) => {
         const c = state.cfg;
         const out = [];
-        const add = (icon, cls, title) => out.push(`<i class="fa-solid ${icon} ${cls}" title="${esc(title)}" aria-label="${esc(title)}"></i>`);
+        const add = (icon, cls, title) => out.push(`<i class="fa-solid ${icon} ${cls}" title="${esc(title)}"
+            aria-label="${esc(title)}"></i>`);
         if (s.blocked) {
             add('fa-hand', 'is-crit', t('js_blocked'));
         } else if (s.locked) {
@@ -216,11 +268,21 @@ export const init = (options) => {
         }
         if (s.battery >= 0) {
             const low = s.charging !== 1 && s.battery <= c.batterylow;
-            const level = s.battery > 85 ? 'full' : (s.battery > 60 ? 'three-quarters' : (s.battery > 35 ? 'half' : (s.battery > 12 ? 'quarter' : 'empty')));
-            add(s.charging === 1 ? 'fa-bolt' : `fa-battery-${level}`, low ? (s.battery <= c.batterylow / 2 ? 'is-crit' : 'is-warn') : 'is-dim', `${s.battery}%`);
+            const level = s.battery > 85
+                ? 'full'
+                : (s.battery > 60 ? 'three-quarters' : (s.battery > 35 ? 'half' : (s.battery > 12 ? 'quarter' : 'empty')));
+            add(
+                s.charging === 1 ? 'fa-bolt' : `fa-battery-${level}`,
+                low ? (s.battery <= c.batterylow / 2 ? 'is-crit' : 'is-warn') : 'is-dim',
+                `${s.battery}%`
+            );
         }
         if (s.latency > 0) {
-            add('fa-wifi', s.latency >= 2 * c.latencyms ? 'is-crit' : (s.latency >= c.latencyms ? 'is-warn' : 'is-dim'), `${s.latency} ms ${s.nettype}`);
+            add(
+                'fa-wifi',
+                s.latency >= 2 * c.latencyms ? 'is-crit' : (s.latency >= c.latencyms ? 'is-warn' : 'is-dim'),
+                `${s.latency} ms ${s.nettype}`
+            );
         }
         if (s.lag >= c.lagms) {
             add('fa-snowflake', 'is-warn', t('alert_stalled'));
@@ -239,17 +301,21 @@ export const init = (options) => {
         return out.join('');
     };
 
-    const signature = (s) => JSON.stringify([s.status, s.maxsev, s.alerts, s.progress, s.risk, s.locked, s.blocked, s.override, s.seb,
-        s.battery, s.charging, s.latency >= state.cfg.latencyms, s.cam, s.byod, s.name, s.screen, s.answered, s.total, state.selected.has(s.userid),
-        s.lag >= state.cfg.lagms, s.form]);
+    const signature = (s) => JSON.stringify([
+        s.status, s.maxsev, s.alerts, s.progress, s.risk, s.locked, s.blocked, s.override, s.seb,
+        s.battery, s.charging, s.latency >= state.cfg.latencyms, s.cam, s.byod, s.name, s.screen, s.answered, s.total,
+        state.selected.has(s.userid), s.lag >= state.cfg.lagms, s.form,
+    ]);
 
     // The wall of tiles.
     const tileCreate = () => dom(`<article class="ehb-tile" tabindex="0" role="button">
         <label class="ehb-sel"><input type="checkbox" class="form-check-input" aria-label="${esc(t('js_select'))}"></label>
         <div class="ehb-tile-head"><span class="ehb-avatar"><span class="ehb-initials"></span></span>
-            <div class="ehb-tile-id"><div class="ehb-name"></div><div class="ehb-tile-sub"></div></div><span class="ehb-alertbadge" hidden></span></div>
+            <div class="ehb-tile-id"><div class="ehb-name"></div><div class="ehb-tile-sub"></div></div><span class="ehb-alertbadge"
+                hidden></span></div>
         <div class="ehb-progress"><span></span></div>
-        <div class="ehb-tile-foot"><span class="ehb-left" title="${esc(t('js_timeleft'))}"></span><span class="ehb-icons"></span></div></article>`);
+        <div class="ehb-tile-foot"><span class="ehb-left" title="${esc(t('js_timeleft'))}"></span><span class="ehb-icons"></span>
+            </div></article>`);
     const tileUpdate = (node, s) => {
         const sig = signature(s);
         node.dataset.user = s.userid;
@@ -260,13 +326,15 @@ export const init = (options) => {
             return;
         }
         node.dataset.sig = sig;
-        node.className = `ehb-tile ehb-st-${s.status} ${s.maxsev ? 'ehb-sev-' + s.maxsev : ''} ${state.selected.has(s.userid) ? 'is-selected' : ''}`;
+        const sev = s.maxsev ? 'ehb-sev-' + s.maxsev : '';
+        node.className = `ehb-tile ehb-st-${s.status} ${sev} ${state.selected.has(s.userid) ? 'is-selected' : ''}`;
         node.querySelector('input').checked = state.selected.has(s.userid);
         const avatar = node.querySelector('.ehb-avatar');
         avatar.style.setProperty('--h', (s.userid * 47) % 360);
         node.querySelector('.ehb-initials').textContent = s.initials;
         node.querySelector('.ehb-name').textContent = s.name;
-        node.querySelector('.ehb-tile-sub').innerHTML = `<span class="ehb-chip-status ehb-st-${esc(s.status)}">${esc(t('status_' + s.status))}</span> ` +
+        node.querySelector('.ehb-tile-sub').innerHTML = `<span
+            class="ehb-chip-status ehb-st-${esc(s.status)}">${esc(t('status_' + s.status))}</span> ` +
             `<span class="ehb-ago ehb-dim"></span>`;
         const badge = node.querySelector('.ehb-alertbadge');
         badge.hidden = !s.alerts;
@@ -282,8 +350,10 @@ export const init = (options) => {
         ['name', 'js_col_name'], ['status', 'js_col_status'], ['progress', 'js_col_progress'], ['left', 'js_timeleft'],
         ['beat', 'js_lastbeat'], ['alerts', 'js_alerts'], ['risk', 'js_risk'], ['ip', 'js_ip'],
     ];
-    const rowCreate = () => dom(`<tr tabindex="0"><td><input type="checkbox" class="form-check-input" aria-label="${esc(t('js_select'))}"></td>
-        <td class="ehb-name"></td><td></td><td class="ehb-prog"></td><td class="ehb-left"></td><td class="ehb-ago"></td><td></td><td></td><td></td><td class="ehb-icons"></td></tr>`);
+    const rowCreate = () => dom(`<tr tabindex="0"><td><input type="checkbox" class="form-check-input"
+        aria-label="${esc(t('js_select'))}"></td>
+        <td class="ehb-name"></td><td></td><td class="ehb-prog"></td><td class="ehb-left"></td><td class="ehb-ago"></td><td></td>
+            <td></td><td></td><td class="ehb-icons"></td></tr>`);
     const rowUpdate = (node, s) => {
         node.dataset.user = s.userid;
         node.dataset.beat = s.lastbeat;
@@ -293,12 +363,14 @@ export const init = (options) => {
             return;
         }
         node.dataset.sig = sig;
-        node.className = `ehb-st-${s.status} ${s.maxsev ? 'ehb-sev-' + s.maxsev : ''} ${state.selected.has(s.userid) ? 'is-selected' : ''}`;
+        const sev = s.maxsev ? 'ehb-sev-' + s.maxsev : '';
+        node.className = `ehb-st-${s.status} ${sev} ${state.selected.has(s.userid) ? 'is-selected' : ''}`;
         const cells = node.children;
         node.querySelector('input').checked = state.selected.has(s.userid);
         cells[1].textContent = s.name;
         cells[2].innerHTML = `<span class="ehb-chip-status ehb-st-${esc(s.status)}">${esc(t('status_' + s.status))}</span>`;
-        cells[3].innerHTML = `<div class="ehb-progress"><span style="width:${s.progress}%"></span></div><small>${s.answered}/${s.total || '?'}</small>`;
+        cells[3].innerHTML = `<div class="ehb-progress"><span style="width:${s.progress}%"></span></div>
+            <small>${s.answered}/${s.total || '?'}</small>`;
         cells[6].innerHTML = s.alerts ? `<span class="ehb-alertbadge ehb-sev-${s.maxsev}">${s.alerts}</span>` : '';
         cells[7].textContent = s.risk;
         cells[8].textContent = s.ip;
@@ -312,18 +384,23 @@ export const init = (options) => {
         const from = Math.max(startMin, end - 7200);
         const span = Math.max(60, end - from);
         const lanes = list.slice(0, 60).map((s) => {
-            const ticks = state.events.filter((e) => e.userid === s.userid && e.time >= from && !ROUTINE.includes(e.type)).map((e) =>
-                `<i class="ehb-tick ehb-sev-${e.severity}" style="left:${(((e.time - from) / span) * 100).toFixed(2)}%" title="${esc(clock(e.time))} ${esc(t('event_' + e.type))}"></i>`).join('');
-            return `<div class="ehb-lane ehb-st-${esc(s.status)}" data-user="${s.userid}" tabindex="0" role="button"><div class="ehb-lane-name ehb-name">${esc(s.name)}</div>
+            const mine = state.events.filter((e) => e.userid === s.userid && e.time >= from && !ROUTINE.includes(e.type));
+            const ticks = mine.map((e) =>
+                `<i class="ehb-tick ehb-sev-${e.severity}" style="left:${(((e.time - from) / span) * 100).toFixed(2)}%"
+                    title="${esc(clock(e.time))} ${esc(t('event_' + e.type))}"></i>`).join('');
+            return `<div class="ehb-lane ehb-st-${esc(s.status)}" data-user="${s.userid}" tabindex="0" role="button"><div
+                class="ehb-lane-name ehb-name">${esc(s.name)}</div>
                 <div class="ehb-lane-track">${ticks}<i class="ehb-now"></i></div></div>`;
         }).join('');
-        regions.stage.innerHTML = `<div class="ehb-lanes"><div class="ehb-lane-scale"><span>${esc(clock(from))}</span><span>${esc(clock(from + span / 2))}</span><span>${esc(clock(end))}</span></div>${lanes ||
+        regions.stage.innerHTML = `<div class="ehb-lanes"><div class="ehb-lane-scale"><span>${esc(clock(from))}</span>
+            <span>${esc(clock(from + span / 2))}</span><span>${esc(clock(end))}</span></div>${lanes ||
             `<p class="ehb-empty-sm">${esc(t('js_nolearners'))}</p>`}</div>`;
     };
 
     // The device view.
-    const bar = (label, value, total, cls = '') => `<div class="ehb-dbar ${cls}"><span>${esc(label)}</span><div><i style="width:${total ? (value * 100 / total).toFixed(1) : 0}%"></i></div><b>${value}</b></div>`;
-    const drawDevices = (list) => {
+    const bar = (label, value, total, cls = '') => `<div class="ehb-dbar ${cls}"><span>${esc(label)}</span><div><i
+        style="width:${total ? (value * 100 / total).toFixed(1) : 0}%"></i></div><b>${value}</b></div>`;
+    const drawDevices = () => {
         const live = state.sessions.filter((s) => s.status !== 'finished');
         const n = live.length;
         const count = (fn) => live.filter(fn).length;
@@ -333,22 +410,71 @@ export const init = (options) => {
             platforms[key] = (platforms[key] || 0) + 1;
         });
         const c = state.cfg;
-        const card = (title, icon, body) => `<section class="ehb-dcard"><h3><i class="fa-solid ${icon}" aria-hidden="true"></i> ${esc(title)}</h3>${body}</section>`;
+        const card = (title, icon, body) => `<section class="ehb-dcard"><h3><i class="fa-solid ${icon}" aria-hidden="true">
+            </i> ${esc(title)}</h3>${body}</section>`;
         const issues = live.filter(deviceIssue).sort((a, b) => sorters.attention(a, b));
         regions.stage.innerHTML = `<div class="ehb-devices">
             ${card(t('js_seb_title'), 'fa-shield-halved', bar(t('js_seb_yes'), count((s) => s.seb), n, 'ok') +
                 bar(t('js_seb_no'), count((s) => !s.seb), n, state.sebRequired ? 'crit' : '') +
                 `<p class="ehb-dim">${esc(t(state.sebRequired ? 'js_seb_required' : 'js_seb_notrequired'))}</p>`)}
-            ${card(t('js_env_title'), 'fa-laptop-house', bar(t('js_lab'), count((s) => s.byod === 0), n) + bar(t('js_byod'), count((s) => s.byod === 1), n, 'warn') +
+            ${card(t('js_env_title'), 'fa-laptop-house', bar(t('js_lab'), count((s) => s.byod === 0), n) + bar(
+                t('js_byod'),
+                count((s) => s.byod === 1),
+                n,
+                'warn'
+            ) +
                 bar(t('js_unknown'), count((s) => s.byod === -1), n))}
-            ${card(t('js_platform'), 'fa-computer', Object.keys(platforms).sort((a, b) => platforms[b] - platforms[a]).slice(0, 7).map((k) => bar(k, platforms[k], n)).join(''))}
-            ${card(t('js_battery'), 'fa-battery-half', bar('< ' + Math.round(c.batterylow / 2) + '%', count((s) => s.battery >= 0 && s.charging !== 1 && s.battery < c.batterylow / 2), n, 'crit') +
-                bar('< ' + c.batterylow + '%', count((s) => s.battery >= c.batterylow / 2 && s.charging !== 1 && s.battery <= c.batterylow), n, 'warn') +
-                bar(t('js_ok'), count((s) => s.battery > c.batterylow || (s.battery >= 0 && s.charging === 1)), n, 'ok') + bar(t('js_unknown'), count((s) => s.battery < 0), n))}
-            ${card(t('js_net'), 'fa-wifi', bar('< ' + c.latencyms + ' ms', count((s) => s.latency > 0 && s.latency < c.latencyms), n, 'ok') +
-                bar('≥ ' + c.latencyms + ' ms', count((s) => s.latency >= c.latencyms && s.latency < 2 * c.latencyms), n, 'warn') +
-                bar('≥ ' + 2 * c.latencyms + ' ms', count((s) => s.latency >= 2 * c.latencyms), n, 'crit') + bar(t('js_unknown'), count((s) => s.latency === 0), n))}
-            ${card(t('js_health'), 'fa-stethoscope', bar(t('alert_stalled'), count((s) => s.lag >= c.lagms), n, 'warn') + bar(t('js_restarts'), count((s) => s.restarts > 0), n, 'warn') +
+            ${card(
+                t('js_platform'),
+                'fa-computer',
+                Object.keys(platforms).sort((a, b) => platforms[b] - platforms[a]).slice(0, 7).map((k) => bar(
+                    k,
+                    platforms[k],
+                    n
+                )).join('')
+            )}
+            ${card(t('js_battery'), 'fa-battery-half', bar(
+                '< ' + Math.round(c.batterylow / 2) + '%',
+                count((s) => s.battery >= 0 && s.charging !== 1 && s.battery < c.batterylow / 2),
+                n,
+                'crit'
+            ) +
+                bar(
+                    '< ' + c.batterylow + '%',
+                    count((s) => s.battery >= c.batterylow / 2 && s.charging !== 1 && s.battery <= c.batterylow),
+                    n,
+                    'warn'
+                ) +
+                bar(
+                    t('js_ok'),
+                    count((s) => s.battery > c.batterylow || (s.battery >= 0 && s.charging === 1)),
+                    n,
+                    'ok'
+                ) + bar(t('js_unknown'), count((s) => s.battery < 0), n))}
+            ${card(t('js_net'), 'fa-wifi', bar(
+                '< ' + c.latencyms + ' ms',
+                count((s) => s.latency > 0 && s.latency < c.latencyms),
+                n,
+                'ok'
+            ) +
+                bar(
+                    '≥ ' + c.latencyms + ' ms',
+                    count((s) => s.latency >= c.latencyms && s.latency < 2 * c.latencyms),
+                    n,
+                    'warn'
+                ) +
+                bar(
+                    '≥ ' + 2 * c.latencyms + ' ms',
+                    count((s) => s.latency >= 2 * c.latencyms),
+                    n,
+                    'crit'
+                ) + bar(t('js_unknown'), count((s) => s.latency === 0), n))}
+            ${card(t('js_health'), 'fa-stethoscope', bar(
+                t('alert_stalled'),
+                count((s) => s.lag >= c.lagms),
+                n,
+                'warn'
+            ) + bar(t('js_restarts'), count((s) => s.restarts > 0), n, 'warn') +
                 bar(t('alert_camera'), count((s) => c.cameramode > 0 && s.cam >= 2), n, 'warn'))}
         </div>
         <h3 class="ehb-h3 ehb-pad">${esc(t('js_needsattention'))} <span class="badge text-bg-secondary">${issues.length}</span></h3>
@@ -386,14 +512,17 @@ export const init = (options) => {
         }
         let body = regions.stage.querySelector('.ehb-table tbody');
         if (!body) {
-            regions.stage.innerHTML = `<table class="ehb-table"><thead><tr><th></th>${columns.map(([key, label]) => `<th><button type="button" data-sort="${key}">${esc(t(label))}` +
-                `<i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>`).join('')}<th>${esc(t('js_device'))}</th></tr></thead><tbody></tbody></table>`;
+            regions.stage.innerHTML = `<table class="ehb-table"><thead><tr><th></th>${columns.map(([key, label]) => `<th><button
+                type="button" data-sort="${key}">${esc(t(label))}` +
+                `<i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>`).join('')}<th>${esc(t('js_device'))}</th></tr>
+                    </thead><tbody></tbody></table>`;
             body = regions.stage.querySelector('tbody');
         }
         regions.stage.querySelectorAll('[data-sort]').forEach((b) => {
             const active = b.dataset.sort === state.sort.key;
             b.classList.toggle('is-active', active);
-            b.querySelector('i').className = `fa-solid ${active ? (state.sort.dir > 0 ? 'fa-sort-up' : 'fa-sort-down') : 'fa-sort'}`;
+            const dir = state.sort.dir > 0 ? 'fa-sort-up' : 'fa-sort-down';
+            b.querySelector('i').className = `fa-solid ${active ? dir : 'fa-sort'}`;
         });
         reconcile(body, list, (s) => s.userid, rowCreate, rowUpdate);
     };
@@ -402,20 +531,42 @@ export const init = (options) => {
         const k = state.kpis;
         const a = (k.alertcounts || {});
         return [
-            ['live', 'fa-users', k.live || 0, 'js_kpi_live', ''], ['active', 'fa-heart-pulse', k.active || 0, 'status_active', 'ok'],
+            ['live', 'fa-users', k.live || 0, 'js_kpi_live', ''], [
+                'active',
+                'fa-heart-pulse',
+                k.active || 0,
+                'status_active',
+                'ok'
+            ],
             ['idle', 'fa-bed', k.idle || 0, 'status_idle', 'warn'], ['away', 'fa-eye-slash', k.away || 0, 'status_away', 'warn'],
-            ['lost', 'fa-heart-crack', k.lost || 0, 'status_lost', 'crit'], ['attention', 'fa-bell', (a[3] || 0) + (a[2] || 0), 'js_kpi_alerts', (a[3] || 0) ? 'crit' : ((a[2] || 0) ? 'warn' : '')],
-            ['all', 'fa-gauge-high', `${k.avgprogress || 0}%`, 'js_kpi_progress', ''], ['finished', 'fa-flag-checkered', k.finished || 0, 'status_finished', ''],
+            ['lost', 'fa-heart-crack', k.lost || 0, 'status_lost', 'crit'], [
+                'attention',
+                'fa-bell',
+                (a[3] || 0) + (a[2] || 0),
+                'js_kpi_alerts',
+                (a[3] || 0) ? 'crit' : ((a[2] || 0) ? 'warn' : '')
+            ],
+            [
+                'all',
+                'fa-gauge-high',
+                `${k.avgprogress || 0}%`,
+                'js_kpi_progress',
+                ''
+            ], ['finished', 'fa-flag-checkered', k.finished || 0, 'status_finished', ''],
         ];
     };
     const renderKpis = () => {
-        regions.kpis.innerHTML = kpiDefs().map(([preset, icon, value, label, cls]) => `<button type="button" class="ehb-kpi ${cls ? 'is-' + cls : ''} ${state.preset === preset ? 'is-active' : ''}"
-            data-preset="${preset}" title="${esc(t(label))}"><i class="fa-solid ${icon}" aria-hidden="true"></i><b>${esc(value)}</b><span>${esc(t(label))}</span></button>`).join('');
+        regions.kpis.innerHTML = kpiDefs().map(([preset, icon, value, label, cls]) => `<button type="button"
+            class="ehb-kpi ${cls ? 'is-' + cls : ''} ${state.preset === preset ? 'is-active' : ''}"
+            data-preset="${preset}" title="${esc(t(label))}"><i class="fa-solid ${icon}" aria-hidden="true"></i><b>${esc(value)}</b>
+                <span>${esc(t(label))}</span></button>`).join('');
     };
 
     const renderFilters = () => {
         const presets = ['live', 'all', 'attention', 'lost', 'idle', 'away', 'device', 'locked', 'override', 'finished'];
-        regions.filters.innerHTML = presets.map((p) => `<button type="button" class="ehb-fchip ${state.preset === p ? 'is-active' : ''}" data-preset="${p}">${esc(t('js_f_' + p))}</button>`).join('');
+        regions.filters.innerHTML = presets.map((p) => `<button type="button"
+            class="ehb-fchip ${state.preset === p ? 'is-active' : ''}"
+            data-preset="${p}">${esc(t('js_f_' + p))}</button>`).join('');
     };
 
     const alertSig = (a) => JSON.stringify([a.severity, a.status, a.count, a.modified]);
@@ -433,22 +584,28 @@ export const init = (options) => {
         node.dataset.sig = sig;
         node.className = `ehb-alert ehb-sev-${a.severity} ${a.status === 1 ? 'is-ack' : ''}`;
         node.innerHTML = `<i class="fa-solid ${Panels.ALERT_ICONS[a.type] || 'fa-bell'}" aria-hidden="true"></i>
-            <div class="ehb-alert-main"><div><strong class="ehb-name">${esc(a.name)}</strong> <span>${esc(t('alert_' + a.type))}</span>${a.count > 1 ? ` <span class="ehb-pill">×${a.count}</span>` : ''}</div>
+            <div class="ehb-alert-main"><div><strong class="ehb-name">${esc(a.name)}</strong>
+                <span>${esc(t('alert_' + a.type))}</span>${a.count > 1 ? ` <span class="ehb-pill">×${a.count}</span>` : ''}</div>
             <div class="ehb-dim ehb-alert-help">${esc(t('alerthelp_' + a.type))}</div>
             <div class="ehb-alert-btns">
                 <button type="button" class="ehb-mini" data-act="open" data-user="${a.userid}">${esc(t('js_open'))}</button>
-                ${a.status === 0 ? `<button type="button" class="ehb-mini" data-act="ack" data-id="${a.id}">${esc(t('js_ack'))}</button>` : ''}
+                ${a.status === 0 ? `<button type="button" class="ehb-mini" data-act="ack"
+                    data-id="${a.id}">${esc(t('js_ack'))}</button>` : ''}
                 <button type="button" class="ehb-mini" data-act="resolve" data-id="${a.id}">${esc(t('js_resolve'))}</button>
-                ${cfg.caps.annotate ? `<button type="button" class="ehb-mini" data-act="note" data-id="${a.id}">${esc(t('js_note'))}</button>` : ''}
+                ${cfg.caps.annotate ? `<button type="button" class="ehb-mini" data-act="note"
+                    data-id="${a.id}">${esc(t('js_note'))}</button>` : ''}
                 <span class="ehb-ago ehb-dim" data-since="${a.modified}"></span></div></div>`;
     };
     const renderAlerts = () => {
         const list = state.alerts.slice().sort((a, b) => (b.severity - a.severity) || (b.modified - a.modified)).slice(0, 80);
         reconcile(regions.alerts, list, (a) => a.id, alertCreate, alertUpdate);
         regions.alertcount.textContent = state.alerts.length;
-        regions.alertcount.className = `badge ${state.alerts.some((a) => a.severity === 3) ? 'text-bg-danger' : (state.alerts.length ? 'text-bg-warning' : 'text-bg-secondary')}`;
+        const critical = state.alerts.some((a) => a.severity === 3);
+        const badge = critical ? 'text-bg-danger' : (state.alerts.length ? 'text-bg-warning' : 'text-bg-secondary');
+        regions.alertcount.className = `badge ${badge}`;
         if (!list.length) {
-            regions.alerts.innerHTML = `<p class="ehb-empty-sm"><i class="fa-regular fa-circle-check" aria-hidden="true"></i> ${esc(t('js_noalerts'))}</p>`;
+            regions.alerts.innerHTML = `<p class="ehb-empty-sm"><i class="fa-regular fa-circle-check" aria-hidden="true">
+                </i> ${esc(t('js_noalerts'))}</p>`;
         } else {
             regions.alerts.querySelectorAll('.ehb-empty-sm').forEach((n) => n.remove());
         }
@@ -456,7 +613,9 @@ export const init = (options) => {
 
     const feedNode = (e) => dom(`<li class="ehb-sev-${e.severity}" data-id="${e.id}"><time>${esc(clock(e.time))}</time>
         <i class="fa-solid ${Panels.EVENT_ICONS[e.type] || 'fa-circle'}" aria-hidden="true"></i>
-        <span><strong class="ehb-name">${esc(e.name)}</strong> ${esc(t('event_' + e.type))}${e.detail ? ` <span class="ehb-dim">${esc(e.detail.slice(0, 60))}</span>` : ''}${e.actor ? ` <span class="ehb-pill">${esc(e.actor)}</span>` : ''}</span></li>`);
+        <span><strong class="ehb-name">${esc(e.name)}</strong> ${esc(t('event_' + e.type))}${e.detail ? ` <span
+            class="ehb-dim">${esc(e.detail.slice(0, 60))}</span>` : ''}${e.actor ? ` <span
+                class="ehb-pill">${esc(e.actor)}</span>` : ''}</span></li>`);
     const addFeed = (events) => {
         events.filter((e) => e.severity >= 2 || !ROUTINE.includes(e.type)).forEach((e) => {
             regions.feed.prepend(feedNode(e));
@@ -495,10 +654,16 @@ export const init = (options) => {
             return;
         }
         regions.bulk.innerHTML = `<strong>${esc(t('js_selected', n))}</strong>
-            ${cfg.caps.message ? `<button type="button" class="btn btn-sm btn-primary" data-bulk="message"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> ${esc(t('js_message'))}</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="lock"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${esc(t('js_lock'))}</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="unlock"><i class="fa-solid fa-lock-open" aria-hidden="true"></i> ${esc(t('js_unlock'))}</button>` : ''}
-            ${cfg.caps.viewscreens ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="snapshot"><i class="fa-solid fa-camera" aria-hidden="true"></i> ${esc(t('js_snapshot'))}</button>` : ''}
+            ${cfg.caps.message ? `<button type="button" class="btn btn-sm btn-primary" data-bulk="message"><i
+                class="fa-solid fa-paper-plane" aria-hidden="true"></i> ${esc(t('js_message'))}</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="lock"><i class="fa-solid fa-lock"
+                aria-hidden="true"></i> ${esc(t('js_lock'))}</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="unlock"><i class="fa-solid fa-lock-open"
+                aria-hidden="true"></i> ${esc(t('js_unlock'))}</button>` : ''}
+            ${cfg.caps.viewscreens ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="askscreen"><i
+                class="fa-solid fa-display" aria-hidden="true"></i> ${esc(t('js_askscreen'))}</button>` : ''}
+            ${cfg.caps.viewscreens ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-bulk="snapshot"><i
+                class="fa-solid fa-camera" aria-hidden="true"></i> ${esc(t('js_snapshot'))}</button>` : ''}
             <button type="button" class="btn btn-sm btn-link" data-bulk="clear">${esc(t('js_clear'))}</button>`;
     };
 
@@ -660,7 +825,8 @@ export const init = (options) => {
             state.sound = !state.sound;
             store.set('sound', state.sound);
             root.querySelector('[data-action="sound"]').setAttribute('aria-pressed', state.sound);
-            root.querySelector('[data-action="sound"] i').className = `fa-solid ${state.sound ? 'fa-volume-high' : 'fa-volume-xmark'}`;
+            const icon = state.sound ? 'fa-volume-high' : 'fa-volume-xmark';
+            root.querySelector('[data-action="sound"] i').className = `fa-solid ${icon}`;
             if (state.sound) {
                 chime('warning');
                 await askPermission();
@@ -688,9 +854,12 @@ export const init = (options) => {
         newincident: () => cfg.caps.annotate && Panels.openNoteForm(ctx, {}, loadNotes),
         appearance: () => {
             const body = `<h3 class="ehb-h3">${esc(t('js_theme_title'))}</h3><div class="ehb-themes">${THEMES.map((k) =>
-                `<button type="button" class="ehb-theme-opt" data-theme-opt="${k}" aria-pressed="${k === state.theme}"><i data-swatch="${k}"></i>` +
-                `${esc(t('js_theme_' + k))}</button>`).join('')}</div><h3 class="ehb-h3">${esc(t('js_accent'))}</h3><div class="ehb-swatches">${ACCENTS.map((k) =>
-                `<button type="button" class="ehb-swatch" data-accent-opt="${k}" aria-pressed="${k === state.accent}" title="${esc(t('js_accent_' + k))}" ` +
+                `<button type="button" class="ehb-theme-opt" data-theme-opt="${k}" aria-pressed="${k === state.theme}"><i
+                    data-swatch="${k}"></i>` +
+                `${esc(t('js_theme_' + k))}</button>`).join('')}</div><h3 class="ehb-h3">${esc(t('js_accent'))}</h3><div
+                    class="ehb-swatches">${ACCENTS.map((k) =>
+                `<button type="button" class="ehb-swatch" data-accent-opt="${k}" aria-pressed="${k === state.accent}"
+                    title="${esc(t('js_accent_' + k))}" ` +
                 `aria-label="${esc(t('js_accent_' + k))}" style="background:${ACCENT_COLOURS[k]}"></button>`).join('')}</div>`;
             const m = modal(regions.modal, {
                 title: t('js_appearance'), body, size: 'sm', closeLabel: t('js_close'),
@@ -709,8 +878,14 @@ export const init = (options) => {
                     return;
                 }
                 applyAppearance();
-                m.body.querySelectorAll('[data-theme-opt]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeOpt === state.theme));
-                m.body.querySelectorAll('[data-accent-opt]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.accentOpt === state.accent));
+                m.body.querySelectorAll('[data-theme-opt]').forEach((b) => b.setAttribute(
+                    'aria-pressed',
+                    b.dataset.themeOpt === state.theme
+                ));
+                m.body.querySelectorAll('[data-accent-opt]').forEach((b) => b.setAttribute(
+                    'aria-pressed',
+                    b.dataset.accentOpt === state.accent
+                ));
             });
         },
         help: () => Panels.openHelp(ctx),
@@ -732,20 +907,33 @@ export const init = (options) => {
         const host = regions.palette;
         host.hidden = false;
         host.innerHTML = `<div class="ehb-palette-box" role="dialog" aria-modal="true" aria-label="${esc(t('js_palette'))}">
-            <input type="search" class="form-control" placeholder="${esc(t('js_palette_ph'))}" aria-label="${esc(t('js_palette'))}"><ul role="listbox"></ul></div>`;
+            <input type="search" class="form-control" placeholder="${esc(t('js_palette_ph'))}" aria-label="${esc(t('js_palette'))}">
+                <ul role="listbox"></ul></div>`;
         const input = host.querySelector('input');
         const list = host.querySelector('ul');
         const commands = [
             ...['wall', 'table', 'lanes', 'devices'].map((v) => [t('js_view_' + v), 'fa-grip', () => setView(v)]),
-            ...['live', 'attention', 'lost', 'idle', 'device', 'locked', 'finished', 'all'].map((p) => [`${t('js_filter')}: ${t('js_f_' + p)}`, 'fa-filter', () => setPreset(p)]),
-            [t('js_broadcast'), 'fa-bullhorn', actions.broadcast, cfg.caps.message], [t('js_newincident'), 'fa-clipboard', actions.newincident, cfg.caps.annotate],
-            [t('js_incidents'), 'fa-clipboard-list', actions.incidents, cfg.caps.annotate], [t('js_report'), 'fa-file-lines', actions.report, cfg.caps.report],
-            [t('js_settings'), 'fa-sliders', actions.settings, cfg.caps.configure], [t('js_appearance'), 'fa-palette', actions.appearance], [t('js_theme'), 'fa-circle-half-stroke', toggles.theme],
-            [t('js_privacy'), 'fa-eye-slash', toggles.privacy], [t('js_sound'), 'fa-volume-high', toggles.sound], [t('js_density'), 'fa-table-cells', toggles.density],
-            [t('js_fullscreen'), 'fa-expand', toggles.fullscreen], [t('js_shortcuts'), 'fa-keyboard', actions.help],
-            ...['sessions', 'events', 'alerts', 'incidents'].map((x) => [`${t('js_export')}: ${t('js_export_' + x)}`, 'fa-download', () => {
-                window.location.href = `${cfg.urls.export}&type=${x}`;
-            }]),
+            ...['live', 'attention', 'lost', 'idle', 'device', 'locked', 'finished', 'all']
+                .map((p) => [`${t('js_filter')}: ${t('js_f_' + p)}`, 'fa-filter', () => setPreset(p)]),
+            [t('js_broadcast'), 'fa-bullhorn', actions.broadcast, cfg.caps.message],
+            [t('js_newincident'), 'fa-clipboard', actions.newincident, cfg.caps.annotate],
+            [t('js_incidents'), 'fa-clipboard-list', actions.incidents, cfg.caps.annotate],
+            [t('js_report'), 'fa-file-lines', actions.report, cfg.caps.report],
+            [t('js_settings'), 'fa-sliders', actions.settings, cfg.caps.configure],
+            [t('js_appearance'), 'fa-palette', actions.appearance],
+            [t('js_theme'), 'fa-circle-half-stroke', toggles.theme],
+            [t('js_privacy'), 'fa-eye-slash', toggles.privacy],
+            [t('js_sound'), 'fa-volume-high', toggles.sound],
+            [t('js_density'), 'fa-table-cells', toggles.density],
+            [t('js_fullscreen'), 'fa-expand', toggles.fullscreen],
+            [t('js_shortcuts'), 'fa-keyboard', actions.help],
+            ...['sessions', 'events', 'alerts', 'incidents'].map((x) => [
+                `${t('js_export')}: ${t('js_export_' + x)}`,
+                'fa-download',
+                () => {
+                    window.location.href = `${cfg.urls.export}&type=${x}`;
+                },
+            ]),
             [t('js_ops'), 'fa-arrow-left', () => {
                 window.location.href = cfg.urls.ops;
             }],
@@ -757,7 +945,8 @@ export const init = (options) => {
             const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
             shown = commands.filter((c) => words.every((w) => c[0].toLowerCase().includes(w))).slice(0, 12);
             index = Math.min(index, Math.max(0, shown.length - 1));
-            list.innerHTML = shown.map((c, i) => `<li role="option" class="${i === index ? 'is-active' : ''}" data-i="${i}"><i class="fa-solid ${c[1]}" aria-hidden="true"></i> ${esc(c[0])}</li>`).join('') ||
+            list.innerHTML = shown.map((c, i) => `<li role="option" class="${i === index ? 'is-active' : ''}" data-i="${i}"><i
+                class="fa-solid ${c[1]}" aria-hidden="true"></i> ${esc(c[0])}</li>`).join('') ||
                 `<li class="ehb-dim">${esc(t('js_nomatch'))}</li>`;
         };
         const close = () => {
@@ -856,7 +1045,12 @@ export const init = (options) => {
                 }, loadNotes);
             } else {
                 try {
-                    await Api.action(cfg.cmid, act === 'ack' ? 'ack_alert' : 'resolve_alert', [], {alertid: parseInt(alertBtn.dataset.id, 10)});
+                    await Api.action(
+                        cfg.cmid,
+                        act === 'ack' ? 'ack_alert' : 'resolve_alert',
+                        [],
+                        {alertid: parseInt(alertBtn.dataset.id, 10)}
+                    );
                     poll(true);
                 } catch (err) {
                     ctx.error(err);
@@ -917,7 +1111,17 @@ export const init = (options) => {
             return;
         }
         const views = {1: 'wall', 2: 'table', 3: 'lanes', 4: 'devices'};
-        const keys = {b: 'broadcast', n: 'newincident', r: 'report', p: 'privacy', m: 'sound', f: 'fullscreen', t: 'theme', a: 'appearance', '?': 'help'};
+        const keys = {
+            b: 'broadcast',
+            n: 'newincident',
+            r: 'report',
+            p: 'privacy',
+            m: 'sound',
+            f: 'fullscreen',
+            t: 'theme',
+            a: 'appearance',
+            '?': 'help'
+        };
         if (views[e.key]) {
             setView(views[e.key]);
         } else if (e.key === '/') {

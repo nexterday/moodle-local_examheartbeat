@@ -45,7 +45,11 @@ export const init = (options) => {
         // Fall back to what was passed directly.
     }
     const t = makeT(cfg.strings || {});
+    // A quiz page, or the separate sharing window that keeps the screen shared while the learner moves between pages.
+    const role = cfg.role === 'capture' ? 'capture' : 'page';
     const interval = clamp(cfg.interval || 15, 5, 120) * 1000;
+    // The server keeps at most one scheduled screenshot every few seconds, so asking more often only wastes uploads.
+    const shotSecs = cfg.shotinterval > 0 ? clamp(cfg.shotinterval, 5, 600) : 0;
 
     const state = {
         queue: [],
@@ -64,6 +68,32 @@ export const init = (options) => {
         locked: false,
         shown: new Set(),
     };
+
+    // Timers that keep their pace in a minimised window: a worker ticks, and browsers do not slow workers down.
+    const every = (() => {
+        const jobs = new Set();
+        const tick = () => {
+            const now = Date.now();
+            jobs.forEach((job) => {
+                if (now >= job.next) {
+                    job.next = now + job.ms;
+                    job.fn();
+                }
+            });
+        };
+        try {
+            const blob = new Blob(['setInterval(function () { postMessage(1); }, 500);'], {type: 'text/javascript'});
+            const worker = new Worker(URL.createObjectURL(blob));
+            worker.onmessage = tick;
+        } catch (e) {
+            setInterval(tick, 500);
+        }
+        return (ms, fn) => {
+            const job = {ms, fn, next: Date.now() + ms};
+            jobs.add(job);
+            return {stop: () => jobs.delete(job)};
+        };
+    })();
 
     const clientId = (() => {
         const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -163,7 +193,8 @@ export const init = (options) => {
             focused: document.hasFocus() ? 1 : 0,
             idle: Math.round((Date.now() - state.lastInput) / 1000),
             fullscreen: document.fullscreenElement ? 1 : 0,
-            screenstate: state.screen,
+            screenstate: role === 'page' && !state.stream && remoteActive() ? remote.screen : state.screen,
+            remote: role === 'page' && !state.stream && remoteActive() ? 1 : 0,
             battery: state.battery,
             charging: state.charging,
             net: conn.effectiveType || '',
@@ -179,8 +210,35 @@ export const init = (options) => {
     const layer = dom('<div class="ehb-stu" data-region="ehb-student"></div>');
     document.body.appendChild(layer);
     const badge = dom(`<div class="ehb-stu-badge" role="status"><span class="ehb-dot ehb-dot-live"></span> ${esc(t('stu_badge'))}
+        <span class="ehb-stu-livelabel" data-region="livelabel" hidden><i class="fa-solid fa-eye" aria-hidden="true">
+            </i> ${esc(t('stu_live_on'))}</span>
+        <span class="ehb-stu-sharelabel" data-region="sharelabel" hidden><i class="fa-solid fa-display" aria-hidden="true">
+            </i> ${esc(t('stu_sharing_on'))}</span>
+        <button type="button" class="ehb-stu-help ehb-stu-sharebtn" data-action="share"
+            hidden>${esc(t('stu_share'))}</button>
+        <button type="button" class="ehb-stu-help ehb-stu-stopbtn" data-action="stopshare"
+            hidden>${esc(t('stu_stop_share'))}</button>
         <button type="button" class="ehb-stu-help" data-action="help">${esc(t('stu_help'))}</button></div>`);
     layer.appendChild(badge);
+    // The learner can start sharing from the badge whenever sharing is asked for and not running.
+    // The sharing window tells every quiz page of this attempt how sharing goes.
+    let channel = null;
+    try {
+        channel = window.BroadcastChannel ? new BroadcastChannel(`ehb-capture-${cfg.attemptid}`) : null;
+    } catch (e) {
+        channel = null;
+    }
+    const remote = {screen: 0, at: 0, was: false};
+    const remoteActive = () => Date.now() - remote.at < 6000;
+    const sharingNow = () => state.screen === 2 || (remoteActive() && remote.screen === 2);
+    const updateBadge = () => {
+        const sharing = sharingNow();
+        const wanted = cfg.screenmode >= 1 || state.requested || sharing;
+        const can = navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia;
+        badge.querySelector('.ehb-stu-sharebtn').hidden = !(wanted && !sharing && can);
+        badge.querySelector('.ehb-stu-stopbtn').hidden = !sharing;
+        badge.querySelector('[data-region="sharelabel"]').hidden = !sharing;
+    };
 
     const level = (name) => (['info', 'warning', 'critical'].includes(name) ? name : 'info');
 
@@ -209,9 +267,11 @@ export const init = (options) => {
             <div class="ehb-stu-msg-head"><i class="fa-solid ${payload.level === 'critical' ? 'fa-triangle-exclamation' :
                 (payload.level === 'warning' ? 'fa-circle-exclamation' : 'fa-circle-info')}" aria-hidden="true"></i>
                 <strong>${esc(payload.subject || t('stu_message'))}</strong>
-                ${needsButton ? '' : `<button type="button" class="ehb-stu-x" aria-label="${esc(t('stu_dismiss'))}">&times;</button>`}</div>
+                ${needsButton ? '' : `<button type="button" class="ehb-stu-x"
+                    aria-label="${esc(t('stu_dismiss'))}">&times;</button>`}</div>
             <div class="ehb-stu-msg-body"></div>
-            ${needsButton ? `<div class="ehb-stu-msg-foot"><button type="button" class="btn btn-primary">${esc(t('stu_understood'))}</button></div>` : ''}
+            ${needsButton ? `<div class="ehb-stu-msg-foot"><button type="button"
+                class="btn btn-primary">${esc(t('stu_understood'))}</button></div>` : ''}
         </div>`);
         node.querySelector('.ehb-stu-msg-body').textContent = payload.body || '';
         if (style === 'modal') {
@@ -253,8 +313,8 @@ export const init = (options) => {
                 <h2 data-region="lock-title"></h2>
                 <p data-region="lock-text"></p><div data-region="lock-actions"></div></div></div>`);
             // Everything on the page except this plugin's own layer, so a message can still be confirmed during a lock.
-            inertTargets = Array.from(document.body.children).filter((el) => !el.matches('script, style, link, [data-region="ehb-student"]') &&
-                !el.hasAttribute('inert'));
+            const skip = 'script, style, link, [data-region="ehb-student"]';
+            inertTargets = Array.from(document.body.children).filter((el) => !el.matches(skip) && !el.hasAttribute('inert'));
             document.body.appendChild(lockNode);
             inertTargets.forEach((el) => el.setAttribute('inert', ''));
             lockNode.focus();
@@ -278,15 +338,39 @@ export const init = (options) => {
     const video = document.createElement('video');
     video.muted = true;
     video.playsInline = true;
+    // A frame of the shared screen on a canvas. ImageCapture keeps working while the window is hidden.
+    const grab = async(maxwidth) => {
+        let source = video;
+        let w = video.videoWidth;
+        let h = video.videoHeight;
+        const track = state.stream && state.stream.getVideoTracks()[0];
+        if (track && window.ImageCapture) {
+            try {
+                source = await new window.ImageCapture(track).grabFrame();
+                w = source.width;
+                h = source.height;
+            } catch (e) {
+                source = video;
+            }
+        }
+        if (!w) {
+            return null;
+        }
+        const scale = Math.min(1, maxwidth / w);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+        return canvas;
+    };
     const capture = async(reason) => {
-        if (!state.stream || state.screen !== 2 || !video.videoWidth) {
+        if (!state.stream || state.screen !== 2) {
             return;
         }
-        const scale = Math.min(1, 1280 / video.videoWidth);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
-        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        const canvas = await grab(1280);
+        if (!canvas) {
+            return;
+        }
         const image = canvas.toDataURL('image/jpeg', 0.5).split(',')[1];
         try {
             await Api.uploadScreenshot(cfg.attemptid, image, reason, canvas.width, canvas.height);
@@ -296,13 +380,146 @@ export const init = (options) => {
     };
 
     const stopShot = () => {
-        clearInterval(state.shotTimer);
+        if (state.shotTimer) {
+            state.shotTimer.stop();
+        }
         state.shotTimer = null;
+    };
+
+    // Live view: while a proctor watches, a small frame every two seconds replaces the last one. Frames are not kept.
+    const liveFrame = async() => {
+        if (!state.stream || state.screen !== 2 || state.liveBusy) {
+            return;
+        }
+        if (state.rtcUp) {
+            // The video carries the screen; a small keep-alive frame every ten seconds is enough.
+            state.liveSkip = (state.liveSkip || 0) + 1;
+            if (state.liveSkip % 5) {
+                return;
+            }
+        }
+        state.liveBusy = true;
+        const canvas = await grab(960);
+        if (!canvas) {
+            state.liveBusy = false;
+            return;
+        }
+        try {
+            const r = await Api.uploadLiveFrame(cfg.attemptid, canvas.toDataURL('image/jpeg', 0.45).split(',')[1],
+                canvas.width, canvas.height);
+            if (!r.live) {
+                stopLive();
+            }
+        } catch (e) {
+            // A lost frame does not matter, the next one follows.
+        } finally {
+            state.liveBusy = false;
+        }
+    };
+    const startLive = () => {
+        if (state.liveTimer || state.screen !== 2) {
+            return;
+        }
+        state.liveTimer = every(2000, liveFrame);
+        liveFrame();
+        badge.classList.add('is-live');
+        const label = badge.querySelector('[data-region="livelabel"]');
+        if (label) {
+            label.hidden = false;
+        }
+    };
+    /**
+     * Stops sending live frames and hides the sign.
+     */
+    function stopLive() {
+        if (state.liveTimer) {
+            state.liveTimer.stop();
+        }
+        state.liveTimer = null;
+        badge.classList.remove('is-live');
+        const label = badge.querySelector('[data-region="livelabel"]');
+        if (label) {
+            label.hidden = true;
+        }
+    }
+
+    // Tells the learner why sharing did not start, in the consent card or on the lock screen.
+    const showHint = (text) => {
+        const box = layer.querySelector('.ehb-stu-consent') || (lockNode && lockNode.querySelector('.ehb-stu-lock-box'));
+        if (!box) {
+            return;
+        }
+        let hint = box.querySelector('.ehb-stu-hint');
+        if (!hint) {
+            hint = dom('<p class="ehb-stu-hint" role="alert"></p>');
+            const actions = box.querySelector('[data-region="lock-actions"]') || box.lastElementChild;
+            box.insertBefore(hint, actions);
+        }
+        hint.textContent = text;
+    };
+
+    /**
+     * Sharing ended: by the browser's own stop button, by the learner, or because the exam is over.
+     *
+     * @param {string} detail Why, for the timeline.
+     */
+    function shareEnded(detail) {
+        if (!state.stream && state.screen !== 2) {
+            return;
+        }
+        state.stream = null;
+        state.screen = 3;
+        stopShot();
+        stopLive();
+        push('screenshare_stopped', detail);
+        stopRtc();
+        updateBadge();
+        if (channel) {
+            channel.postMessage({type: 'status', screen: state.screen});
+        }
+        beat();
+        if (cfg.screenmode >= 3 && role === 'page') {
+            askScreen();
+        }
+    }
+
+    // The learner stops sharing on purpose.
+    const stopSharing = (detail = 'learner') => {
+        if (state.stream) {
+            state.stream.getTracks().forEach((track) => track.stop());
+        }
+        shareEnded(detail);
+    };
+
+    // Opens the separate sharing window, which keeps sharing across quiz pages. False when the browser blocked it.
+    const openCapture = () => {
+        if (!cfg.captureurl || !channel) {
+            return false;
+        }
+        const win = window.open(cfg.captureurl, `ehb-capture-${cfg.attemptid}`, 'popup=yes,width=520,height=520');
+        if (!win) {
+            return false;
+        }
+        const card = layer.querySelector('.ehb-stu-consent');
+        if (card) {
+            const p = card.querySelector('p:last-of-type');
+            if (p) {
+                p.textContent = t('stu_capture_opened');
+            }
+        }
+        if (lockNode) {
+            lockNode.querySelector('[data-region="lock-text"]').textContent = t('stu_capture_opened');
+        }
+        return true;
     };
 
     const startSharing = async() => {
         try {
-            const stream = await navigator.mediaDevices.getDisplayMedia({video: {displaySurface: 'monitor'}, audio: false});
+            // Safari and some others refuse constraints they do not know, so ask for the whole screen only where supported.
+            const known = (navigator.mediaDevices.getSupportedConstraints && navigator.mediaDevices.getSupportedConstraints())
+                || {};
+            const want = known.displaySurface ? {displaySurface: 'monitor'} : true;
+            const stream = await navigator.mediaDevices.getDisplayMedia({video: want, audio: false});
             const track = stream.getVideoTracks()[0];
             state.stream = stream;
             video.srcObject = stream;
@@ -314,19 +531,10 @@ export const init = (options) => {
                 state.screen = 4;
                 push('screenshare_partial', surface);
             }
-            track.addEventListener('ended', () => {
-                state.stream = null;
-                state.screen = 3;
+            track.addEventListener('ended', () => shareEnded(''));
+            if (shotSecs > 0 && cfg.screenshots !== 0) {
                 stopShot();
-                push('screenshare_stopped');
-                beat();
-                if (cfg.screenmode >= 3) {
-                    askScreen();
-                }
-            });
-            if (cfg.shotinterval > 0) {
-                stopShot();
-                state.shotTimer = setInterval(() => capture('periodic'), cfg.shotinterval * 1000);
+                state.shotTimer = every(shotSecs * 1000, () => capture('periodic'));
                 setTimeout(() => capture('periodic'), 2500);
             }
             if (cfg.screenmode >= 3) {
@@ -336,21 +544,45 @@ export const init = (options) => {
             if (card) {
                 card.remove();
             }
+            updateBadge();
             beat();
             return true;
         } catch (e) {
             state.screen = 1;
             push('screenshare_declined', e && e.name ? e.name : '');
+            showHint(e && e.name === 'NotAllowedError' ? t('stu_share_denied') : t('stu_share_failed'));
+            updateBadge();
             beat();
             return false;
         }
     };
 
-    function askScreen() {
+    /**
+     * Asks the learner to share their screen, or says that this browser cannot.
+     */
+    function askScreen(requested = false) {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+            // Phones, tablets and old browsers cannot share a screen. Say so, and let the proctors know.
+            if (state.screen !== 1) {
+                state.screen = 1;
+                push('screenshare_declined', 'unsupported');
+                beat();
+            }
+            if (cfg.screenmode >= 3) {
+                setLocked(true, t('stu_share_unsupported'), 'screen');
+            } else if (!layer.querySelector('.ehb-stu-consent')) {
+                layer.appendChild(dom(`<div class="ehb-stu-consent" role="alert"><strong>${esc(t('stu_screen_title'))}</strong>
+                    <p>${esc(t('stu_share_unsupported'))}</p>
+                    <div><button type="button" class="btn btn-sm btn-outline-secondary"
+                        data-action="closecard">${esc(t('stu_dismiss'))}</button></div>
+                    </div>`));
+            }
             return;
         }
         const enforced = cfg.screenmode >= 3;
+        if (enforced && sharingNow()) {
+            return;
+        }
         if (enforced) {
             const lock = setLocked(true, t('stu_screen_text'), 'screen');
             if (lock && !lock.querySelector('[data-action="share"]')) {
@@ -359,14 +591,19 @@ export const init = (options) => {
             }
             return;
         }
-        if (layer.querySelector('.ehb-stu-consent')) {
+        if (layer.querySelector('.ehb-stu-consent') || sharingNow()) {
             return;
         }
-        const card = dom(`<div class="ehb-stu-consent" role="dialog" aria-label="${esc(t('stu_screen_title'))}">
-            <strong>${esc(t('stu_screen_title'))}</strong><p>${esc(t('stu_consent'))}</p>
+        const skippable = cfg.screenmode <= 1;
+        const card = dom(`<div class="ehb-stu-consent ${requested ? 'is-requested' : ''}" role="dialog"
+            aria-label="${esc(t('stu_screen_title'))}">
+            <strong>${esc(t('stu_screen_title'))}</strong>
+            ${requested ? `<p class="ehb-stu-asked">${esc(t('stu_screen_asked'))}</p>` : ''}<p>${esc(t('stu_consent'))}</p>
             <div><button type="button" class="btn btn-sm btn-primary" data-action="share">${esc(t('stu_share'))}</button>
-            ${cfg.screenmode === 1 ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-action="skip">${esc(t('stu_skip'))}</button>` : ''}</div></div>`);
+            ${skippable ? `<button type="button" class="btn btn-sm btn-outline-secondary"
+                data-action="skip">${esc(t('stu_skip'))}</button>` : ''}</div></div>`);
         layer.appendChild(card);
+        updateBadge();
     }
 
     // Camera liveness: the camera is kept open so it can be seen to work. No picture ever leaves the device.
@@ -395,13 +632,28 @@ export const init = (options) => {
         beat();
     };
 
-    layer.addEventListener('click', async(e) => {
+    // Buttons in the plugin's own layer and on the lock screen, which sits outside the layer.
+    document.addEventListener('click', async(e) => {
         const button = e.target.closest('[data-action]');
-        if (!button) {
+        if (!button || !button.closest('[data-region="ehb-student"], .ehb-stu-lock')) {
             return;
         }
         if (button.dataset.action === 'share') {
+            if (role === 'page' && openCapture()) {
+                return;
+            }
             await startSharing();
+        } else if (button.dataset.action === 'stopshare') {
+            if (state.stream) {
+                stopSharing('learner');
+            } else if (channel) {
+                channel.postMessage({type: 'stop'});
+            }
+        } else if (button.dataset.action === 'closecard') {
+            const card = button.closest('.ehb-stu-consent');
+            if (card) {
+                card.remove();
+            }
         } else if (button.dataset.action === 'skip') {
             const card = layer.querySelector('.ehb-stu-consent');
             if (card) {
@@ -409,6 +661,7 @@ export const init = (options) => {
             }
             state.screen = 1;
             push('screenshare_declined', 'skipped');
+            updateBadge();
         } else if (button.dataset.action === 'help') {
             if (layer.querySelector('.ehb-stu-helpbox')) {
                 return;
@@ -417,7 +670,8 @@ export const init = (options) => {
                 <label for="ehb-help-text">${esc(t('stu_help_prompt'))}</label>
                 <textarea id="ehb-help-text" class="form-control" maxlength="180" rows="3"></textarea>
                 <div><button type="button" class="btn btn-sm btn-primary" data-action="sendhelp">${esc(t('stu_help_send'))}</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="cancelhelp">${esc(t('stu_cancel'))}</button></div></div>`);
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                    data-action="cancelhelp">${esc(t('stu_cancel'))}</button></div></div>`);
             layer.appendChild(box);
             box.querySelector('textarea').focus();
         } else if (button.dataset.action === 'sendhelp') {
@@ -425,7 +679,8 @@ export const init = (options) => {
             push('helprequest', box.querySelector('textarea').value || t('stu_help'));
             box.remove();
             beat();
-            const ok = dom(`<div class="ehb-stu-msg ehb-stu-toast ehb-lvl-info" role="status"><strong>${esc(t('stu_help_sent'))}</strong></div>`);
+            const ok = dom(`<div class="ehb-stu-msg ehb-stu-toast ehb-lvl-info" role="status">
+                <strong>${esc(t('stu_help_sent'))}</strong></div>`);
             layer.appendChild(ok);
             setTimeout(() => ok.remove(), 6000);
         } else if (button.dataset.action === 'cancelhelp') {
@@ -433,16 +688,111 @@ export const init = (options) => {
         }
     });
 
+    // Live video: the shared screen goes straight to the proctor's browser. Moodle only passes the connection details.
+    const iceDone = (pc) => new Promise((resolve) => {
+        if (pc.iceGatheringState === 'complete') {
+            resolve();
+            return;
+        }
+        const done = () => {
+            if (pc.iceGatheringState === 'complete') {
+                pc.removeEventListener('icegatheringstatechange', done);
+                resolve();
+            }
+        };
+        pc.addEventListener('icegatheringstatechange', done);
+        setTimeout(resolve, 4000);
+    });
+    /**
+     * Closes the live video connection, if any.
+     */
+    function stopRtc() {
+        clearInterval(state.rtcPoll);
+        state.rtcPoll = null;
+        if (state.pc) {
+            try {
+                state.pc.close();
+            } catch (e) {
+                // Already closed.
+            }
+        }
+        state.pc = null;
+        state.rtcGen = 0;
+        state.rtcUp = false;
+    }
+    const startRtc = async(gen) => {
+        if (!window.RTCPeerConnection || !state.stream || state.screen !== 2) {
+            return;
+        }
+        stopRtc();
+        state.rtcGen = gen;
+        const pc = new RTCPeerConnection({iceServers: cfg.ice || []});
+        state.pc = pc;
+        pc.addEventListener('connectionstatechange', () => {
+            state.rtcUp = pc.connectionState === 'connected';
+            if (['failed', 'closed'].includes(pc.connectionState) && state.pc === pc) {
+                stopRtc();
+            }
+        });
+        const track = state.stream.getVideoTracks()[0];
+        const sender = pc.addTrack(track, state.stream);
+        try {
+            const params = sender.getParameters();
+            params.encodings = [{maxBitrate: 900000, maxFramerate: 10}];
+            await sender.setParameters(params);
+        } catch (e) {
+            // Not every browser lets the rate be set; the default is fine too.
+        }
+        try {
+            await pc.setLocalDescription(await pc.createOffer());
+            await iceDone(pc);
+            const sent = await Api.rtcLearner(cfg.attemptid, gen, JSON.stringify(pc.localDescription));
+            if (sent.state !== 'offered') {
+                stopRtc();
+                return;
+            }
+        } catch (e) {
+            stopRtc();
+            return;
+        }
+        const started = Date.now();
+        state.rtcPoll = setInterval(async() => {
+            if (state.pc !== pc || Date.now() - started > 45000) {
+                if (state.pc === pc && !state.rtcUp) {
+                    stopRtc();
+                }
+                return;
+            }
+            try {
+                const r = await Api.rtcLearner(cfg.attemptid, gen, '');
+                if (r.state === 'answered' && !pc.currentRemoteDescription) {
+                    await pc.setRemoteDescription(JSON.parse(r.answer));
+                    clearInterval(state.rtcPoll);
+                    state.rtcPoll = null;
+                } else if (r.state === 'gone') {
+                    stopRtc();
+                }
+            } catch (e) {
+                // The next round tries again.
+            }
+        }, 1500);
+    };
+
     // The heartbeat itself.
     let timer = null;
     const schedule = () => {
         clearTimeout(timer);
         if (!state.stopped) {
-            timer = setTimeout(beat, interval * (0.9 + Math.random() * 0.2));
+            const wait = state.liveTimer ? Math.min(interval, 5000) : interval;
+            timer = setTimeout(beat, wait * (0.9 + Math.random() * 0.2));
         }
     };
 
     async function beat() {
+        if (role === 'capture') {
+            capBeat();
+            return;
+        }
         if (state.busy || state.stopped) {
             return;
         }
@@ -461,6 +811,23 @@ export const init = (options) => {
                 badge.remove();
                 return;
             }
+            if (response.live) {
+                startLive();
+                if (response.rtcgen && response.rtcgen !== state.rtcGen && state.screen === 2) {
+                    startRtc(response.rtcgen);
+                }
+            } else {
+                if (state.liveTimer) {
+                    stopLive();
+                }
+                if (state.pc) {
+                    stopRtc();
+                }
+            }
+            if (response.screenrequest && !state.requested) {
+                state.requested = true;
+                askScreen(true);
+            }
             if (response.locked) {
                 state.locked = true;
                 setLocked(true, response.lockmessage, response.blocked ? 'blocked' : 'proctor');
@@ -477,6 +844,9 @@ export const init = (options) => {
                     showMessage(command);
                 } else if (command.type === 'snapshot') {
                     capture('requested');
+                } else if (command.type === 'askscreen') {
+                    state.requested = true;
+                    askScreen(true);
                 }
             });
         } catch (e) {
@@ -488,9 +858,164 @@ export const init = (options) => {
         }
     }
 
-    if (cfg.screenmode >= 1) {
-        askScreen();
+    // The separate sharing window: one card, sharing for the whole attempt, reports every few seconds.
+    let capCard = null;
+    let capNext = 0;
+    const capPaint = () => {
+        if (!capCard) {
+            return;
+        }
+        const sharing = state.screen === 2;
+        capCard.querySelector('[data-region="capstatus"]').textContent =
+            t(sharing ? 'stu_capture_sharing' : (state.stopped ? 'stu_capture_done' : 'stu_capture_idle'));
+        capCard.querySelector('[data-region="capstatus"]').classList.toggle('is-on', sharing);
+        capCard.querySelector('[data-action="share"]').hidden = sharing || state.stopped;
+        capCard.querySelector('[data-action="stopshare"]').hidden = !sharing;
+    };
+    /**
+     * Reports the sharing state from the sharing window and picks up live view and screenshot requests.
+     */
+    async function capBeat() {
+        if (state.busy || state.stopped) {
+            return;
+        }
+        state.busy = true;
+        capNext = Date.now() + (state.liveTimer ? 3000 : 10000);
+        const now = Date.now();
+        const batch = state.queue.splice(0, 25).filter((e) => e.type.indexOf('screenshare_') === 0).map((e) => ({
+            type: e.type, detail: e.detail, offset: Math.max(0, Math.round((now - e.at) / 1000)),
+        }));
+        try {
+            const r = await Api.screenBeat(cfg.attemptid, state.screen, batch);
+            if (!r.ok) {
+                // The attempt is over: stop sharing and close the window.
+                state.stopped = true;
+                if (state.stream) {
+                    state.stream.getTracks().forEach((track) => track.stop());
+                }
+                state.stream = null;
+                state.screen = 0;
+                stopShot();
+                stopLive();
+                stopRtc();
+                capPaint();
+                if (channel) {
+                    channel.postMessage({type: 'status', screen: 0});
+                }
+                setTimeout(() => window.close(), 4000);
+                return;
+            }
+            if (r.live) {
+                startLive();
+                if (r.rtcgen && r.rtcgen !== state.rtcGen && state.screen === 2) {
+                    startRtc(r.rtcgen);
+                }
+            } else {
+                if (state.liveTimer) {
+                    stopLive();
+                }
+                if (state.pc) {
+                    stopRtc();
+                }
+            }
+            JSON.parse(r.commands || '[]').forEach((command) => {
+                if (!state.shown.has(command.id)) {
+                    state.shown.add(command.id);
+                    capture('requested');
+                }
+            });
+        } catch (e) {
+            // The next round tries again.
+        } finally {
+            state.busy = false;
+            capPaint();
+        }
     }
+
+    if (role === 'capture') {
+        badge.hidden = true;
+        capCard = dom(`<div class="ehb-stu-capture">
+            <h1 class="h4">${esc(t('stu_capture_title'))}</h1>
+            <p>${esc(cfg.quiz || '')}</p>
+            <p class="ehb-stu-capstatus" data-region="capstatus" role="status"></p>
+            <p>${esc(t('stu_consent'))}</p>
+            <div class="ehb-stu-capactions">
+                <button type="button" class="btn btn-primary btn-lg" data-action="share">${esc(t('stu_share'))}</button>
+                <button type="button" class="btn btn-outline-danger" data-action="stopshare"
+                    hidden>${esc(t('stu_stop_share'))}</button>
+            </div>
+            <p class="ehb-stu-capkeep">${esc(t('stu_capture_keep'))}</p></div>`);
+        layer.appendChild(capCard);
+        capPaint();
+        // Tell the quiz pages how sharing goes, and take their stop requests.
+        every(1500, () => channel && channel.postMessage({type: 'status', screen: state.screen}));
+        every(1000, () => {
+            if (Date.now() >= capNext) {
+                capBeat();
+            }
+        });
+        if (channel) {
+            channel.onmessage = (ev) => {
+                if (ev.data && ev.data.type === 'stop') {
+                    stopSharing('learner');
+                    capPaint();
+                }
+            };
+        }
+        window.addEventListener('pagehide', () => channel && channel.postMessage({type: 'closed'}));
+        return;
+    }
+
+    // A quiz page: listen to the sharing window.
+    if (channel) {
+        channel.onmessage = (ev) => {
+            const data = ev.data || {};
+            if (data.type === 'status') {
+                remote.screen = data.screen;
+                remote.at = Date.now();
+                if (data.screen === 2) {
+                    remote.was = true;
+                    const card = layer.querySelector('.ehb-stu-consent');
+                    if (card) {
+                        card.remove();
+                    }
+                    if (lockNode && lockNode.dataset.reason === 'screen') {
+                        setLocked(false);
+                    }
+                } else if (remote.was) {
+                    // Sharing stopped in the window; the window already told the server.
+                    remote.was = false;
+                    if (cfg.screenmode >= 1 || state.requested) {
+                        askScreen(state.requested);
+                    }
+                }
+                updateBadge();
+            } else if (data.type === 'closed') {
+                remote.at = 0;
+            }
+        };
+        // The window was closed without stopping first.
+        every(3000, () => {
+            if (remote.was && !remoteActive()) {
+                remote.was = false;
+                remote.screen = 3;
+                push('screenshare_stopped', 'window closed');
+                updateBadge();
+                beat();
+                if (cfg.screenmode >= 1 || state.requested) {
+                    askScreen(state.requested);
+                }
+            }
+        });
+    }
+    // Give a sharing window that is already open a moment to say so, before asking again.
+    setTimeout(() => {
+        if (cfg.screenmode >= 1) {
+            askScreen();
+        }
+        updateBadge();
+    }, channel ? 1600 : 0);
+    updateBadge();
     if (cfg.cameramode >= 1) {
         startCamera();
     }

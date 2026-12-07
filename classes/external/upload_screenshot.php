@@ -73,10 +73,11 @@ class upload_screenshot extends external_api {
         );
         $cm = get_coursemodule_from_instance('quiz', $attempt->quiz, 0, false, MUST_EXIST);
         self::validate_context(\context_module::instance($cm->id));
-        if (config_manager::get((int) $attempt->quiz)['screenmode'] < 1) {
+        $session = sessions::ensure($attempt, time());
+        $cfg = config_manager::get((int) $attempt->quiz);
+        if (empty($cfg['screenshots']) || !\local_examheartbeat\local\live::screen_allowed($session, $cfg)) {
             throw new \moodle_exception('screenoff', 'local_examheartbeat');
         }
-        $session = sessions::ensure($attempt, time());
         $id = screenshots::store($session, $params['image'], $params['reason'], $params['width'], $params['height'], time());
         return ['id' => $id];
     }
